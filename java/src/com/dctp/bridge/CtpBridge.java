@@ -4,8 +4,12 @@ import android.content.Context;
 
 import com.sfit.ctp.thosttraderapi.CThostFtdcInputOrderActionField;
 import com.sfit.ctp.thosttraderapi.CThostFtdcInputOrderField;
+import com.sfit.ctp.thosttraderapi.CThostFtdcInstrumentField;
+import com.sfit.ctp.thosttraderapi.CThostFtdcInvestorPositionDetailField;
 import com.sfit.ctp.thosttraderapi.CThostFtdcInvestorPositionField;
 import com.sfit.ctp.thosttraderapi.CThostFtdcOrderField;
+import com.sfit.ctp.thosttraderapi.CThostFtdcQryInstrumentField;
+import com.sfit.ctp.thosttraderapi.CThostFtdcQryInvestorPositionDetailField;
 import com.sfit.ctp.thosttraderapi.CThostFtdcQryInvestorPositionField;
 import com.sfit.ctp.thosttraderapi.CThostFtdcQryOrderField;
 import com.sfit.ctp.thosttraderapi.CThostFtdcQryTradeField;
@@ -82,6 +86,21 @@ public class CtpBridge {
 
     private int reqId = 0;
 
+    // ---------------------------------------------------------------- 合约静态信息查询
+    // 为什么要自己查: 乘数(VolumeMultiple)不在持仓回报里, 而保证金/浮动盈亏/手续费
+    // 全要乘它; 保证金率同理(交易所+期货公司加收, 各品种不同), 只能从合约信息取。
+    // CTP 的查询接口有流量控制(约 1 笔/秒), 一次发多笔会被整批拒掉 —— 所以这里
+    // "单飞": 一次只发一笔, 等回报(或 3 秒超时)再发下一笔; 被拒/无应答排回队首重试,
+    // 上限 3 次(避免某个不存在的合约把队列卡死)。与 Windows 端
+    // TCtpWinTrader.QueueInstQuery/DrainInstQuery 的行为保持一致。
+    private final LinkedHashSet<String> instQryQueue = new LinkedHashSet<String>();
+    private final LinkedHashSet<String> instQueried = new LinkedHashSet<String>(); // 查过的, 不重复查
+    private final Object instQryLock = new Object();
+    private volatile String instQrySending = "";   // 正在等回报的合约(空=没有在飞)
+    private volatile int instQryResult = 0;        // 0=等回报 1=成功 2=失败
+    private volatile int instQryFails = 0;
+    private boolean instQryRunning = false;
+
     // ---------------------------------------------------------------- 原生库加载
     // 关键: CThostFtdcTraderApi / CThostFtdcTraderSpi 是 SWIG 生成类, 其 static 初始化块
     // 会调用 native 的 swig_module_init(), 该符号位于 libthosttraderapi_wrap.so。
@@ -91,6 +110,7 @@ public class CtpBridge {
     private static volatile boolean nativeReady = false;
     private static volatile String nativeReport = "";
     private static volatile boolean mdNativeReady = false;
+    private static volatile String mdNativeReport = "";
 
     public CtpBridge() {
         // 提前加载, 失败也不抛(throws 会变成 ExceptionInInitializerError 打到 Delphi 侧),
@@ -100,7 +120,7 @@ public class CtpBridge {
         } catch (Throwable ignored) {
         }
         // 版本打点: 首次定时器轮询时可见, 用于确认 APK 里实际打包的是哪个桥接版本
-        push("[SYS] CtpBridge v2.2-md 已就绪 " + nativeReport);
+        push("[SYS] CtpBridge v2.3-inst1 已就绪(合约信息/持仓明细/自动订阅) " + nativeReport);
     }
 
     private static synchronized boolean ensureNative() {
@@ -109,8 +129,10 @@ public class CtpBridge {
         StringBuilder rep = new StringBuilder();
         rep.append("abi=").append(System.getProperty("os.arch")).append(' ');
 
-        String[] libs = {"clientencode", "thosttraderapi", "thosttraderapi_wrap",
-                         "thostmduserapi", "thostmduserapi_wrap"};
+        // 只加载交易三件套。行情两个库在 ensureMdNative() 里懒加载:
+        // 若在此处加载, 一旦行情 .so 有问题(哪怕只是 dlopen 阶段崩溃)整个 APP 起不来;
+        // 拆开后最坏情况是行情不可用, 交易照常。
+        String[] libs = {"clientencode", "thosttraderapi", "thosttraderapi_wrap"};
         for (int i = 0; i < libs.length; i++) {
             try {
                 System.loadLibrary(libs[i]);
@@ -119,14 +141,31 @@ public class CtpBridge {
                 rep.append(libs[i]).append("=FAIL[").append(t.getMessage()).append("] ");
                 nativeReport = rep.toString();
                 // clientencode 只是加密封装模块, 缺了不致命; 后两个缺了就无法交易
-                // 行情两个库缺了只影响行情, 不阻塞交易(mdStart 时再报诊断)
                 if (i == 1 || i == 2) return false;
             }
         }
         nativeReady = true;
         nativeReport = rep.toString();
-        mdNativeReady = nativeReport.contains("thostmduserapi=OK")
-                && nativeReport.contains("thostmduserapi_wrap=OK");
+        return true;
+    }
+
+    /** 行情库懒加载, 仅在 mdStart 时调用; 失败只影响行情。 */
+    private static synchronized boolean ensureMdNative() {
+        if (mdNativeReady) return true;
+        StringBuilder rep = new StringBuilder();
+        String[] libs = {"thostmduserapi", "thostmduserapi_wrap"};
+        for (int i = 0; i < libs.length; i++) {
+            try {
+                System.loadLibrary(libs[i]);
+                rep.append(libs[i]).append("=OK ");
+            } catch (Throwable t) {
+                rep.append(libs[i]).append("=FAIL[").append(t.getMessage()).append("] ");
+                mdNativeReport = rep.toString();
+                return false;
+            }
+        }
+        mdNativeReport = rep.toString();
+        mdNativeReady = true;
         return true;
     }
 
@@ -314,6 +353,12 @@ public class CtpBridge {
 
     private static String f2(double d) {
         return String.format(Locale.US, "%.2f", d);
+    }
+
+    /** 保证金率: CTP 用 DBL_MAX 表示"无此字段", 统一显示 0; 其余 4 位小数。 */
+    private static String fmtRatio(double v) {
+        if (v >= 1e300 || v < 0) return "0";
+        return String.format(Locale.US, "%.4f", v);
     }
 
     private static String s(String v) {
@@ -993,6 +1038,138 @@ public class CtpBridge {
         } catch (Throwable t) { push("[SYS] ReqQryTrade 异常: " + t); }
     }
 
+    /**
+     * 查询合约静态信息(乘数/最小变动/保证金率), 结果以 [INST] 事件返回。
+     * 同一合约只查一次; 未登录时先排队, 登录后自动发。
+     * Delphi 一般不需要主动调 —— OnRspQryInvestorPosition / OnRtnTrade 已经自动排。
+     */
+    public void qryInstrument(String instrument) {
+        enqueueInstQuery(instrument);
+    }
+
+    /** 逐笔持仓明细(每一笔开仓一行, 含开仓日/成交号), 结果以 [POSD] 事件返回。 */
+    public void qryInvestorPositionDetail(String instrument) {
+        try {
+            if (needLogin("查询持仓明细")) return;
+            CThostFtdcQryInvestorPositionDetailField f = new CThostFtdcQryInvestorPositionDetailField();
+            f.setBrokerID(brokerId);
+            f.setInvestorID(investorId);
+            String ins = s(instrument).trim();
+            if (ins.length() > 0) f.setInstrumentID(ins);   // 不填 = 全部合约
+            api.ReqQryInvestorPositionDetail(f, ++reqId);
+            push("[SYS] 查询持仓明细" + (ins.length() > 0 ? " 合约=" + ins : "") + "...");
+        } catch (Throwable t) { push("[SYS] ReqQryInvestorPositionDetail 异常: " + t); }
+    }
+
+    /** 把合约排进"待查乘数"队列(去重), 并确保查询线程在跑。 */
+    private void enqueueInstQuery(String instrument) {
+        String ins = s(instrument).trim();
+        if (ins.length() == 0) return;
+        synchronized (instQryLock) {
+            if (instQueried.contains(ins) || instQryQueue.contains(ins)) return;
+            if (instQryQueue.size() >= 500) return;      // 兜底, 正常到不了
+            instQryQueue.add(ins);
+        }
+        startInstWorker();
+    }
+
+    private void startInstWorker() {
+        synchronized (instQryLock) {
+            if (instQryRunning) return;
+            instQryRunning = true;
+        }
+        Thread t = new Thread(new Runnable() {
+            public void run() { instWorkerLoop(); }
+        }, "ctp-inst-qry");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** 单飞查询循环: 队列空了就退出线程, 下次入队再拉起。 */
+    private void instWorkerLoop() {
+        try {
+            while (true) {
+                String ins;
+                synchronized (instQryLock) {
+                    if (instQryQueue.isEmpty()) return;
+                    ins = instQryQueue.iterator().next();
+                    instQryQueue.remove(ins);
+                }
+                if (api == null || !loggedIn) {
+                    synchronized (instQryLock) { instQryQueue.add(ins); }  // 未登录: 放回, 登录后重发
+                    return;
+                }
+                instQrySending = ins;
+                instQryResult = 0;
+                try {
+                    CThostFtdcQryInstrumentField f = new CThostFtdcQryInstrumentField();
+                    f.setInstrumentID(ins);       // 必须指定合约: 不填会把全市场几千个都推回来
+                    int r = api.ReqQryInstrument(f, ++reqId);
+                    if (r != 0) push("[SYS] 合约查询请求被拒(返回值=" + r + ") 合约=" + ins);
+                } catch (Throwable t) {
+                    push("[SYS] ReqQryInstrument 异常: " + t);
+                }
+                int waited = 0;
+                while (instQryResult == 0 && waited < 3000) {
+                    try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+                    waited += 100;
+                }
+                synchronized (instQryLock) {
+                    if (instQryResult == 1) {
+                        instQryFails = 0;
+                        if (instQueried.size() > 2000) instQueried.clear();  // 兜底
+                        instQueried.add(ins);
+                    } else {
+                        instQryFails++;
+                        if (instQryFails <= 3) {
+                            // 排回队首重试(LinkedHashSet 不能插到头部, 重建一个)
+                            LinkedHashSet<String> q = new LinkedHashSet<String>();
+                            q.add(ins);
+                            q.addAll(instQryQueue);
+                            instQryQueue.clear();
+                            instQryQueue.addAll(q);
+                            push("[SYS] 合约查询无应答, 重试第 " + instQryFails + " 次 合约=" + ins);
+                        } else {
+                            instQryFails = 0;
+                            instQueried.add(ins);   // 放弃: 记下来, 免得每笔回报都重排
+                            push("[SYS] 合约查询放弃(3 次无应答) 合约=" + ins);
+                        }
+                    }
+                    instQrySending = "";
+                }
+                try { Thread.sleep(200); } catch (InterruptedException e) { return; }
+            }
+        } finally {
+            synchronized (instQryLock) { instQryRunning = false; }
+        }
+    }
+
+    /**
+     * 持仓/成交回报里的合约自动订阅行情。
+     * 为什么必须自动订: 浮动盈亏 = (最新价 - 基准价) × 手数 × 乘数, 没有 tick 就永远是 0。
+     * 行情还没登录时只记进 mdSubs, 行情登录成功后会按它整批重订(见 MdSpi.OnRspUserLogin)。
+     */
+    void autoSub(String instrument) {
+        String ins = s(instrument).trim();
+        if (ins.length() == 0) return;
+        boolean added;
+        synchronized (mdSubs) {
+            added = mdSubs.add(ins);      // 已订过/已排队 → 返回 false, 不重复发
+        }
+        if (!added) return;
+        if (mdApi != null && mdLoggedIn) {
+            try {
+                String[] ids = new String[]{ins};
+                int r = mdApi.SubscribeMarketData(ids, 1);
+                push("[MD] 持仓/成交合约自动订阅 " + ins + " 返回值=" + r);
+            } catch (Throwable t) {
+                push("[MD] 自动订阅异常 " + ins + ": " + t);
+            }
+        } else {
+            push("[MD] 持仓/成交合约 " + ins + " 已记录, 行情登录后自动订阅");
+        }
+    }
+
     public void logout() {
         try {
             if (api == null) return;
@@ -1023,6 +1200,10 @@ public class CtpBridge {
             spi = null;
             connected = false;
             loggedIn = false;
+            synchronized (instQryLock) {
+                instQryQueue.clear();       // 换账户/重登时不保留上一场的待查合约
+                instQueried.clear();
+            }
             push("[SYS] API 已释放");
         } catch (Throwable t) { push("[SYS] Release 异常: " + t); }
     }
@@ -1082,9 +1263,9 @@ public class CtpBridge {
     public void mdStart() {
         try {
             if (mdNativeReady == false) {
-                ensureNative();
+                ensureMdNative();
                 if (mdNativeReady == false) {
-                    push("[MD] 行情原生库未加载: " + nativeReport
+                    push("[MD] 行情原生库加载失败: " + mdNativeReport
                             + " → APK 里缺 libthostmduserapi.so / libthostmduserapi_wrap.so,"
                             + " 请把 MdApi aar 里的 .so 加入部署(library\\lib\\arm64-v8a\\)");
                     return;
@@ -1349,6 +1530,8 @@ public class CtpBridge {
                     + " FrontID=" + b.frontId + " SessionID=" + b.sessionId
                     + " MaxOrderRef=" + b.maxOrderRef
                     + " 系统=" + s(pRspUserLogin.getSystemName()));
+            // 断线重连前攒下的"待查合约"现在可以发了(查询线程在未登录时会自己退出)
+            b.startInstWorker();
             b.confirmSettlement();
         }
 
@@ -1360,6 +1543,10 @@ public class CtpBridge {
                 return;
             }
             b.push("[SYS] 结算单确认成功, 可以开始交易");
+            // 与 Windows 端一致: 登录(含重连)后立刻拉一次资金 + 持仓做基准。
+            // 放在结算确认之后发, 避免柜台回"未确认结算单"把查询拒掉。
+            b.qryTradingAccount();
+            b.qryInvestorPosition();
         }
 
         @Override
@@ -1376,6 +1563,17 @@ public class CtpBridge {
         public void OnRspOrderAction(CThostFtdcInputOrderActionField pInputOrderAction,
                                      CThostFtdcRspInfoField pRspInfo, int nRequestID, boolean bIsLast) {
             if (!ok(pRspInfo)) b.push("[ERR] 撤单被拒绝 " + err(pRspInfo));
+        }
+
+        @Override
+        public void OnErrRtnOrderInsert(CThostFtdcInputOrderField pInputOrder,
+                                        CThostFtdcRspInfoField pRspInfo) {
+            // 报单在交易所侧被拒(经柜台转发后才知道), 与 OnRspOrderInsert(柜台直接拒)不是一回事,
+            // 两个都要有, 否则这类失败在日志里完全看不到。
+            b.push("[ERR] 报单错误回报 " + err(pRspInfo)
+                    + (pInputOrder == null ? ""
+                        : " 合约=" + s(pInputOrder.getInstrumentID())
+                          + " OrderRef=" + s(pInputOrder.getOrderRef())));
         }
 
         @Override
@@ -1403,6 +1601,10 @@ public class CtpBridge {
                     + " 手数=" + pTrade.getVolume()
                     + " 成交号=" + s(pTrade.getTradeID())
                     + " 时间=" + s(pTrade.getTradeTime()));
+            // 成交建出来的持仓, 合约信息(乘数)和行情都没人管: 不补这两步,
+            // 保证金/浮动盈亏就一直是 0 —— Windows 端 ApplyTrade 也做同样的事。
+            b.autoSub(pTrade.getInstrumentID());
+            b.enqueueInstQuery(pTrade.getInstrumentID());
         }
 
         @Override
@@ -1427,16 +1629,60 @@ public class CtpBridge {
         public void OnRspQryInvestorPosition(CThostFtdcInvestorPositionField pInvestorPosition,
                                              CThostFtdcRspInfoField pRspInfo, int nRequestID, boolean bIsLast) {
             if (pInvestorPosition != null) {
+                char pd = pInvestorPosition.getPosiDirection();
                 b.push("[POS] 合约=" + s(pInvestorPosition.getInstrumentID())
-                        + " 方向=" + (pInvestorPosition.getPosiDirection() == thosttradeapi.THOST_FTDC_PD_Long ? "多" : "空")
+                        + " 方向=" + (pd == thosttradeapi.THOST_FTDC_PD_Long ? "多"
+                                : pd == thosttradeapi.THOST_FTDC_PD_Short ? "空" : "净")
                         + " 今仓=" + pInvestorPosition.getTodayPosition()
                         + " 昨仓=" + pInvestorPosition.getYdPosition()
                         + " 总持仓=" + pInvestorPosition.getPosition()
                         + " 开仓成本=" + f2(pInvestorPosition.getPositionCost())
                         + " 占用保证金=" + f2(pInvestorPosition.getUseMargin())
                         + " 持仓盈亏=" + f2(pInvestorPosition.getPositionProfit()));
+                if (pInvestorPosition.getPosition() > 0) {
+                    // 有持仓就必须有这两样: 行情(浮动盈亏的分母)和乘数(计算的前提)
+                    b.autoSub(pInvestorPosition.getInstrumentID());
+                    b.enqueueInstQuery(pInvestorPosition.getInstrumentID());
+                }
             }
             if (bIsLast) b.push("[POS] --- 持仓查询结束 ---");
+        }
+
+        @Override
+        public void OnRspQryInstrument(CThostFtdcInstrumentField pInstrument,
+                                       CThostFtdcRspInfoField pRspInfo, int nRequestID, boolean bIsLast) {
+            if (!ok(pRspInfo)) {
+                b.instQryResult = 2;      // 唤醒查询线程走"重试"分支
+                b.push("[SYS] 合约查询失败 " + err(pRspInfo) + " (将重试)");
+                return;
+            }
+            if (pInstrument != null) {
+                b.push("[INST] 合约=" + s(pInstrument.getInstrumentID())
+                        + " 交易所=" + s(pInstrument.getExchangeID())
+                        + " 名称=" + s(pInstrument.getInstrumentName())
+                        + " 乘数=" + pInstrument.getVolumeMultiple()
+                        + " 最小变动=" + fmtP(pInstrument.getPriceTick())
+                        + " 多头保证金率=" + fmtRatio(pInstrument.getLongMarginRatio())
+                        + " 空头保证金率=" + fmtRatio(pInstrument.getShortMarginRatio()));
+            }
+            if (bIsLast) b.instQryResult = 1;
+        }
+
+        @Override
+        public void OnRspQryInvestorPositionDetail(CThostFtdcInvestorPositionDetailField pDetail,
+                                                   CThostFtdcRspInfoField pRspInfo, int nRequestID, boolean bIsLast) {
+            if (!ok(pRspInfo)) {
+                b.push("[POSD] 持仓明细查询失败 " + err(pRspInfo));
+            } else if (pDetail != null) {
+                b.push("[POSD] 合约=" + s(pDetail.getInstrumentID())
+                        + " 方向=" + (pDetail.getDirection() == thosttradeapi.THOST_FTDC_D_Buy ? "买" : "卖")
+                        + " 手数=" + pDetail.getVolume()
+                        + " 开仓价=" + f2(pDetail.getOpenPrice())
+                        + " 开仓日=" + s(pDetail.getOpenDate())
+                        + " 占用保证金=" + f2(pDetail.getMargin())
+                        + " 成交号=" + s(pDetail.getTradeID()));
+            }
+            if (bIsLast) b.push("[POSD] --- 持仓明细查询结束 ---");
         }
 
         @Override

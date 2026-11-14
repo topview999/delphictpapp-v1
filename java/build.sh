@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 JDK="${JDK:-/c/Users/Administrator/WorkBuddy/2026-10-21-15-09-22/tools/jdk/jdk-17.0.20.1+1}"
-SDK_JAR="../../simnow/aar/classes.jar"
+SDK_JAR="${SDK_JAR:-../../simnow/aar/classes_full.jar}"
 # CTP 的看穿式"信息采集模块"(com/sfit/ctp/info/*) 是 Kotlin 写的, 需要 kotlin-stdlib。
 # 直接合并进本 jar, 这样 Delphi 侧只需部署一个 CtpBridge.jar, 不必再加第三个 jar。
 # 1.6.21 仍保留 SDK 用到的那两个老 API(checkParameterIsNotNull / checkExpressionValueIsNotNull),

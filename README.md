@@ -2,7 +2,7 @@
 
 用 Delphi 11.3 / FireMonkey 写的上期技术 CTP 期货交易客户端，直连生产柜台，支持登录、下单、撤单、资金持仓查询。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Non-Commercial](https://img.shields.io/badge/License-非商业使用-red.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Android%2064--bit%20%7C%20HarmonyOS-green)
 ![Delphi](https://img.shields.io/badge/Delphi-11.3%20FMX-red)
 [![Release](https://img.shields.io/github/v/release/topview999/delphictpapp-v1?label=下载%20APK)](https://github.com/topview999/delphictpapp-v1/releases/latest)
@@ -172,7 +172,7 @@ FlowPath =                                ; 留空 = 应用私有目录/ctpflow
 ```
 .
 ├─ README.md                       本文件
-├─ LICENSE                         MIT
+├─ LICENSE                         非商业使用许可（禁商用、禁盈利）
 ├─ ctp.ini.sample                  配置模板
 ├─ ctpapp.dpr / .dproj             Delphi 工程
 ├─ MainFmxU.pas / .fmx / .vlb      主窗体：界面 + 交互 + 事件轮询
@@ -213,6 +213,20 @@ Issue 和 PR 都欢迎。提交前请确认：
 
 CTP SDK 的版权归上期技术（SimNow）所有。仓库内 `libs/` 下的 SDK 二进制为其官方发布包的原样副本，仅为方便编译而随仓库提供，不构成任何形式的再授权；如需商用或再分发，请自行向上期技术确认授权条款。
 
-## 开源协议
+## 使用许可（非商业）
 
-[MIT](LICENSE) © 2026 topview999
+本项目**不是开源软件**，而是「源码可见」，采用自定义的[非商业使用许可](LICENSE) © 2026 topview999。
+
+**允许**：个人学习研究、教学与学术（不收费）、非营利组织的非营利使用；可修改、可分发修改版。
+
+**禁止**（无论是否直接收费）：
+
+- 销售、出租、订阅收费本项目或其修改版、衍生作品；
+- 作为商品、付费服务、付费课程的一部分或赠品分发；
+- 企业内部生产经营、代客交易、资管产品、对外提供交易终端或技术服务等商业经营行为；
+- 以本项目为基础提供收费的技术支持、咨询、定制开发、托管运维；
+- 移除或篡改版权与许可声明，或以其他许可重新授权。
+
+**商业使用须事先取得作者书面授权**。分发时必须保留本许可全文，衍生作品同样受本许可约束。
+
+> 注意：本许可不属于 OSI 认可的开源许可，GitHub 不会把本仓库标记为 "Open Source"，也不建议在本项目基础上做商业化二次开发——如需商用请先联系作者。

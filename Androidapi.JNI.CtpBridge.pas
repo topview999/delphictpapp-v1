@@ -4,7 +4,7 @@
   只暴露 String/Integer/Double/Boolean 参数, 结构体编组全部在 Java 侧完成。 }
 
 interface
-
+{$IFDEF ANDROID}
 uses
   Androidapi.JNIBridge,
   Androidapi.JNI.JavaTypes;
@@ -58,6 +58,11 @@ type
     procedure qryInvestorPosition; cdecl;
     procedure qryOrder; cdecl;
     procedure qryTrade; cdecl;
+    { 合约静态信息(乘数/保证金率): 结果以 [INST] 事件返回; 一般不用主动调,
+      持仓/成交回报已自动排队。instrument 传空字符串 = 忽略 }
+    procedure qryInstrument(instrument: JString); cdecl;
+    { 逐笔持仓明细(开仓日/成交号): 结果以 [POSD] 事件返回; instrument 传空 = 全部 }
+    procedure qryInvestorPositionDetail(instrument: JString); cdecl;
     { 收尾 }
     procedure logout; cdecl;
     procedure release; cdecl;
@@ -65,7 +70,11 @@ type
 
   TJCtpBridge = class(TJavaGenericImport<JCtpBridgeClass, JCtpBridge>)
   end;
+{$ENDIF}
+
 
 implementation
 
 end.
+
+

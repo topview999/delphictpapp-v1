@@ -5,8 +5,8 @@
         <FrameworkType>FMX</FrameworkType>
         <Base>True</Base>
         <Config Condition="'$(Config)'==''">Release</Config>
-        <Platform Condition="'$(Platform)'==''">Android64</Platform>
-        <TargetedPlatforms>693267</TargetedPlatforms>
+        <Platform Condition="'$(Platform)'==''">Win64</Platform>
+        <TargetedPlatforms>32770</TargetedPlatforms>
         <AppType>Application</AppType>
         <MainSource>ctpapp.dpr</MainSource>
     </PropertyGroup>
@@ -282,6 +282,9 @@
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win64)'!=''">
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
+        <DCC_MapFile>3</DCC_MapFile>
+        <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
+        <VerInfo_Locale>1033</VerInfo_Locale>
     </PropertyGroup>
     <ItemGroup>
         <DelphiCompile Include="$(MainSource)">
@@ -290,20 +293,19 @@
         <DCCReference Include="Androidapi.JNI.CtpBridge.pas"/>
         <DCCReference Include="MainFmxU.pas">
             <Form>MainFmx</Form>
-            <FormType>fmx</FormType>
         </DCCReference>
         <DCCReference Include="MyShareUnit.pas"/>
         <DCCReference Include="u_Toast.pas"/>
         <DCCReference Include="MyShareProcedure.pas"/>
+        <DCCReference Include="CtpWinApi.pas"/>
+        <DCCReference Include="CtpWinTrader.pas"/>
+        <DCCReference Include="uCrashGuard.pas"/>
+        <DCCReference Include="uCtpBook.pas"/>
+        <None Include="qdkkas.txt"/>
         <JavaReference Include="libs\classes.jar">
             <Disabled/>
             <ContainerId>ClassesdexFile64</ContainerId>
         </JavaReference>
-        <JavaReference Include="java\CtpBridge.jar">
-            <Disabled/>
-            <ContainerId>ClassesdexFile64</ContainerId>
-        </JavaReference>
-        <None Include="qdkkas.txt"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
@@ -502,6 +504,12 @@
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>
+                <DeployFile LocalName="Win64\Release\ctpapp.exe" Configuration="Release" Class="ProjectOutput">
+                    <Platform Name="Win64">
+                        <RemoteName>ctpapp.exe</RemoteName>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
                 <DeployFile LocalName="libs\arm64-v8a\libclientencode.so" Configuration="Release" Class="File">
                     <Platform Name="Android64">
                         <RemoteDir>library\lib\arm64-v8a\</RemoteDir>
@@ -540,6 +548,12 @@
                 <DeployFile LocalName="qdkkas.txt" Configuration="Release" Class="ProjectFile">
                     <Platform Name="Android64">
                         <RemoteDir>.\assets\internal\</RemoteDir>
+                        <Overwrite>true</Overwrite>
+                    </Platform>
+                </DeployFile>
+                <DeployFile LocalName="qdkkas.txt" Configuration="Release" Class="ProjectFile">
+                    <Platform Name="Win64">
+                        <RemoteDir>.\</RemoteDir>
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>
@@ -1367,13 +1381,13 @@
                 <ProjectRoot Platform="Win64" Name="$(PROJECTNAME)"/>
             </Deployment>
             <Platforms>
-                <Platform value="Android">True</Platform>
+                <Platform value="Android">False</Platform>
                 <Platform value="Android64">True</Platform>
-                <Platform value="iOSDevice64">True</Platform>
-                <Platform value="iOSSimARM64">True</Platform>
-                <Platform value="OSX64">True</Platform>
-                <Platform value="OSXARM64">True</Platform>
-                <Platform value="Win32">True</Platform>
+                <Platform value="iOSDevice64">False</Platform>
+                <Platform value="iOSSimARM64">False</Platform>
+                <Platform value="OSX64">False</Platform>
+                <Platform value="OSXARM64">False</Platform>
+                <Platform value="Win32">False</Platform>
                 <Platform value="Win64">True</Platform>
             </Platforms>
         </BorlandProject>
