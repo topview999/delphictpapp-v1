@@ -1,4 +1,4 @@
-﻿program CtpApp;
+﻿program TopViewCtpAppLite;
 { 海通期货 CTP 安卓交易客户端
   Delphi 11.3 Alexandria / FMX / Android 64-bit
   窗体无 .fmx 资源, 界面在 MainUnit.TMainForm.Create 中用代码创建。 }
@@ -11,13 +11,16 @@ uses
   {$ENDIF }
   Androidapi.JNI.CtpBridge in 'Androidapi.JNI.CtpBridge.pas',
   MainFmxU in 'MainFmxU.pas' {MainFmx},
-  MyShareUnit in 'MyShareUnit.pas',
   u_Toast in 'u_Toast.pas',
   MyShareProcedure in 'MyShareProcedure.pas',
   CtpWinApi in 'CtpWinApi.pas',
   CtpWinTrader in 'CtpWinTrader.pas',
   uCrashGuard in 'uCrashGuard.pas',
-  uCtpBook in 'uCtpBook.pas';
+  uCtpBook in 'uCtpBook.pas',
+  uStockMd in 'uStockMd.pas',
+  uNumFmt in 'uNumFmt.pas',
+  u_ToastWin in 'u_ToastWin.pas',
+  ShareVarUnit in 'ShareVarUnit.pas';
 
 {$R *.res}
 { 启动阶段诊断日志。此时主窗体还不存在、MainFmxU.AddLog 不可用, 所以输出走

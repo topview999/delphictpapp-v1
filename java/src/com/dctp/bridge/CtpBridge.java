@@ -85,6 +85,18 @@ public class CtpBridge {
     private volatile String appId = "";
 
     private int reqId = 0;
+    // 持仓查询本趟是否见过数据行: bIsLast 时区分"确实空仓"和"整趟被拒/无回报"
+    private volatile boolean posRowsSeen = false;
+
+    // 同一合约同方向的今仓行/昨仓行分开回报(openctp 等): 必须按 合约|方向 合并后再推,
+    // 否则 Delphi 侧 AndroidBookEvent 按 key 覆盖存储, 昨仓行会把今仓行吃掉(今仓手数丢失)。
+    // 合并以"一趟查询"为界: qryInvestorPosition() 里 clear, 第二轮重查不会翻倍。
+    // 单行制柜台只有一行, 累加退化为原值, 行为不变。
+    private static final class PosAgg {
+        long td, yd, tot;
+        double cost, margin, profit;
+    }
+    private final LinkedHashMap<String, PosAgg> posMerge = new LinkedHashMap<String, PosAgg>();
 
     // ---------------------------------------------------------------- 合约静态信息查询
     // 为什么要自己查: 乘数(VolumeMultiple)不在持仓回报里, 而保证金/浮动盈亏/手续费
@@ -120,7 +132,7 @@ public class CtpBridge {
         } catch (Throwable ignored) {
         }
         // 版本打点: 首次定时器轮询时可见, 用于确认 APK 里实际打包的是哪个桥接版本
-        push("[SYS] CtpBridge v2.3-inst1 已就绪(合约信息/持仓明细/自动订阅) " + nativeReport);
+        push("[SYS] CtpBridge v2.3.3-posmerge 已就绪(持仓按合约|方向合并+错误上报) " + nativeReport);
     }
 
     private static synchronized boolean ensureNative() {
@@ -489,7 +501,8 @@ public class CtpBridge {
             }
             api.Init();
             push("[SYS] API " + apiVersion() + " 已初始化, 流文件=" + flowPath
-                    + ", 模式=" + (production ? "生产" : "评测") + ", 前置数=" + fronts.size());
+                    + ", 模式=" + (production ? "生产" : "评测") + ", 前置数=" + fronts.size()
+                    + " [桥 2026-11-22: insertOrder 返回 OrderRef]");
             for (int i = 0; i < fronts.size(); i++) {
                 push("[SYS] 前置 #" + (i + 1) + " = " + fronts.get(i));
             }
@@ -928,13 +941,14 @@ public class CtpBridge {
      * @param instrument 合约代码, 如 rb2601
      * @param direction  '0'买 '1'卖
      * @param offset     '0'开仓 '1'平仓 '3'平今 '4'平昨
+     * @return 本笔报单的 OrderRef; 本地校验失败/未登录/异常返回 ""(Delphi 端据此显示订单号并用于撤单)
      */
-    public void insertOrder(String instrument, String direction, String offset,
+    public String insertOrder(String instrument, String direction, String offset,
                             double price, int volume) {
         try {
-            if (needLogin("下单")) return;
-            if (instrument == null || instrument.trim().length() == 0) { push("[SYS] 合约不能为空"); return; }
-            if (volume <= 0) { push("[SYS] 数量必须大于0"); return; }
+            if (needLogin("下单")) return "";
+            if (instrument == null || instrument.trim().length() == 0) { push("[SYS] 合约不能为空"); return ""; }
+            if (volume <= 0) { push("[SYS] 数量必须大于0"); return ""; }
 
             maxOrderRef++;
             String orderRef = String.valueOf(maxOrderRef);
@@ -965,9 +979,14 @@ public class CtpBridge {
             push("[SYS] 报单 " + f.getInstrumentID() + " 方向=" + direction + " 开平=" + offset
                     + " 价格=" + f2(price) + " 数量=" + volume + " OrderRef=" + orderRef
                     + " 返回值=" + r);
-            if (r != 0) push("[ERR] 报单被本地拒绝, 返回值=" + r);
+            if (r != 0) {
+                push("[ERR] 报单被本地拒绝, 返回值=" + r);
+                return "";
+            }
+            return orderRef;
         } catch (Throwable t) {
             push("[SYS] ReqOrderInsert 异常: " + t);
+            return "";
         }
     }
 
@@ -1008,6 +1027,8 @@ public class CtpBridge {
     public void qryInvestorPosition() {
         try {
             if (needLogin("查询持仓")) return;
+            posRowsSeen = false;   // 本趟回报里是否见过数据行, bIsLast 时用来区分"空仓"和"被拒"
+            synchronized (posMerge) { posMerge.clear(); }   // 合并以一趟查询为界, 重查不翻倍
             CThostFtdcQryInvestorPositionField f = new CThostFtdcQryInvestorPositionField();
             f.setBrokerID(brokerId);
             f.setInvestorID(investorId);
@@ -1545,8 +1566,16 @@ public class CtpBridge {
             b.push("[SYS] 结算单确认成功, 可以开始交易");
             // 与 Windows 端一致: 登录(含重连)后立刻拉一次资金 + 持仓做基准。
             // 放在结算确认之后发, 避免柜台回"未确认结算单"把查询拒掉。
+            // 注意 CTP 查询流控约 1 笔/秒: 两笔连发时第二笔会被"静默拒绝"
+            // (回报带错误码但没有数据行), 所以持仓查询延后 1.5 秒错峰。
             b.qryTradingAccount();
-            b.qryInvestorPosition();
+            java.util.concurrent.ScheduledExecutorService dl =
+                java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+            dl.schedule(() -> {
+                try { b.qryInvestorPosition(); }
+                catch (Throwable t) { b.push("[SYS] 延迟持仓查询异常: " + t); }
+                finally { dl.shutdown(); }
+            }, 1500, java.util.concurrent.TimeUnit.MILLISECONDS);
         }
 
         @Override
@@ -1600,6 +1629,11 @@ public class CtpBridge {
                     + " 价格=" + f2(pTrade.getPrice())
                     + " 手数=" + pTrade.getVolume()
                     + " 成交号=" + s(pTrade.getTradeID())
+                    // 订单表格要用: 成交回报原本不带 OrderRef, Delphi 端没法把成交
+                    // 归到哪一笔委托上, "成交均价"就只能瞎猜。OrderRef/系统号 与
+                    // [ORDER] 事件里的同名字段一一对应。
+                    + " OrderRef=" + s(pTrade.getOrderRef())
+                    + " 系统号=" + s(pTrade.getOrderSysID())
                     + " 时间=" + s(pTrade.getTradeTime()));
             // 成交建出来的持仓, 合约信息(乘数)和行情都没人管: 不补这两步,
             // 保证金/浮动盈亏就一直是 0 —— Windows 端 ApplyTrade 也做同样的事。
@@ -1610,6 +1644,12 @@ public class CtpBridge {
         @Override
         public void OnRspQryTradingAccount(CThostFtdcTradingAccountField pTradingAccount,
                                            CThostFtdcRspInfoField pRspInfo, int nRequestID, boolean bIsLast) {
+            // 查询被柜台拒绝(最常见: 查询流控 1 笔/秒) —— 不上报的话日志里就是"无声无息"
+            if (pTradingAccount == null && !ok(pRspInfo)) {
+                b.push("[ACCT] 查询失败 ErrorID=" + pRspInfo.getErrorID()
+                        + " Msg=" + s(pRspInfo.getErrorMsg()));
+                return;
+            }
             if (pTradingAccount != null) {
                 b.push("[ACCT] 账户=" + s(pTradingAccount.getAccountID())
                         + " 可用=" + f2(pTradingAccount.getAvailable())
@@ -1628,24 +1668,56 @@ public class CtpBridge {
         @Override
         public void OnRspQryInvestorPosition(CThostFtdcInvestorPositionField pInvestorPosition,
                                              CThostFtdcRspInfoField pRspInfo, int nRequestID, boolean bIsLast) {
+            // 查询被柜台拒绝(最常见: 和上一笔查询间隔不足 1 秒触发流控) —— 必须报出来
+            if (pInvestorPosition == null && !ok(pRspInfo)) {
+                b.push("[POS] 查询失败 ErrorID=" + pRspInfo.getErrorID()
+                        + " Msg=" + s(pRspInfo.getErrorMsg()));
+                if (bIsLast) b.push("[POS] --- 持仓查询结束 ---");
+                return;
+            }
             if (pInvestorPosition != null) {
+                b.posRowsSeen = true;
                 char pd = pInvestorPosition.getPosiDirection();
-                b.push("[POS] 合约=" + s(pInvestorPosition.getInstrumentID())
-                        + " 方向=" + (pd == thosttradeapi.THOST_FTDC_PD_Long ? "多"
-                                : pd == thosttradeapi.THOST_FTDC_PD_Short ? "空" : "净")
-                        + " 今仓=" + pInvestorPosition.getTodayPosition()
-                        + " 昨仓=" + pInvestorPosition.getYdPosition()
-                        + " 总持仓=" + pInvestorPosition.getPosition()
-                        + " 开仓成本=" + f2(pInvestorPosition.getPositionCost())
-                        + " 占用保证金=" + f2(pInvestorPosition.getUseMargin())
-                        + " 持仓盈亏=" + f2(pInvestorPosition.getPositionProfit()));
+                String instr = s(pInvestorPosition.getInstrumentID());
+                String dir = pd == thosttradeapi.THOST_FTDC_PD_Long ? "多"
+                        : pd == thosttradeapi.THOST_FTDC_PD_Short ? "空" : "净";
+                String key = instr + "|" + dir;
+                PosAgg agg;
+                synchronized (b.posMerge) {
+                    agg = b.posMerge.get(key);
+                    if (agg == null) {
+                        agg = new PosAgg();
+                        b.posMerge.put(key, agg);
+                    }
+                }
+                // 逐行累加: 今仓行(今=10,昨=0,总=10) + 昨仓行(今=0,昨=11,总=11)
+                // 合并成 今=10 昨=11 总=21; 同 key 后推的行覆盖先推的, 收敛为完整值
+                agg.td += pInvestorPosition.getTodayPosition();
+                agg.yd += pInvestorPosition.getYdPosition();
+                agg.tot += pInvestorPosition.getPosition();
+                agg.cost += pInvestorPosition.getPositionCost();
+                agg.margin += pInvestorPosition.getUseMargin();
+                agg.profit += pInvestorPosition.getPositionProfit();
+                b.push("[POS] 合约=" + instr
+                        + " 方向=" + dir
+                        + " 今仓=" + agg.td
+                        + " 昨仓=" + agg.yd
+                        + " 总持仓=" + agg.tot
+                        + " 开仓成本=" + f2(agg.cost)
+                        + " 占用保证金=" + f2(agg.margin)
+                        + " 持仓盈亏=" + f2(agg.profit));
                 if (pInvestorPosition.getPosition() > 0) {
                     // 有持仓就必须有这两样: 行情(浮动盈亏的分母)和乘数(计算的前提)
                     b.autoSub(pInvestorPosition.getInstrumentID());
                     b.enqueueInstQuery(pInvestorPosition.getInstrumentID());
                 }
             }
-            if (bIsLast) b.push("[POS] --- 持仓查询结束 ---");
+            if (bIsLast) {
+                // 整趟结束一条数据行都没见: 要么真空仓, 要么被流控拒了(拒绝时上面已报 ErrorID)
+                if (!b.posRowsSeen)
+                    b.push("[POS] 无持仓回报(确为空仓, 或查询被拒后柜台只回结束标志)");
+                b.push("[POS] --- 持仓查询结束 ---");
+            }
         }
 
         @Override

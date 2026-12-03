@@ -162,14 +162,14 @@ begin
     Inc(P);
   end;
 
-  // 整数部分(倒序生成再正序写入)
+  // 整数部分(倒序生成再正序写入)。
+  // IPart=0 时也要写 '0': 否则 0.01 会输出成 ".01"(负数更糟, 是 "-.01"),
+  // 与 FormatFloat('0.00') 的行为一致 —— 整数位的 0 永远显示。
+  // 纯整数 0(FLen=0)也是这里写, 所以下面"小数点与小数位"不再处理 FLen=0。
   if IPart = 0 then
   begin
-    if FLen = 0 then
-    begin
-      B[P] := '0';
-      Inc(P);
-    end;
+    B[P] := '0';
+    Inc(P);
   end
   else
   begin

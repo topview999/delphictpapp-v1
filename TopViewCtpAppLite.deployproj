@@ -11,9 +11,9 @@
     </PropertyGroup>
     <ItemGroup Condition="'$(Platform)'=='OSX64'"/>
     <ItemGroup Condition="'$(Platform)'=='Win32'">
-        <DeployFile Include="Win32\Debug\ctpapp.exe" Condition="'$(Config)'=='Debug'">
-            <RemoteDir>ctpapp\</RemoteDir>
-            <RemoteName>ctpapp.exe</RemoteName>
+        <DeployFile Include="Win32\Debug\TopViewCtpAppLite.exe" Condition="'$(Config)'=='Debug'">
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
+            <RemoteName>TopViewCtpAppLite.exe</RemoteName>
             <DeployClass>ProjectOutput</DeployClass>
             <Operation>0</Operation>
             <LocalCommand/>
@@ -24,7 +24,7 @@
     </ItemGroup>
     <ItemGroup Condition="'$(Platform)'=='Android64'">
         <DeployFile Include="$(BDS)\lib\android\debug\armeabi-v7a\libnative-activity.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\armeabi-v7a\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\armeabi-v7a\</RemoteDir>
             <RemoteName>libctpapp.so</RemoteName>
             <DeployClass>AndroidLibnativeArmeabiv7aFile</DeployClass>
             <Operation>1</Operation>
@@ -33,7 +33,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="Android64\Release\strings.xml" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\values\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\values\</RemoteDir>
             <RemoteName>strings.xml</RemoteName>
             <DeployClass>Android_Strings</DeployClass>
             <Operation>1</Operation>
@@ -42,7 +42,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="Android64\Release\styles-v21.xml" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\values-v21\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\values-v21\</RemoteDir>
             <RemoteName>styles.xml</RemoteName>
             <DeployClass>AndroidSplashStylesV21</DeployClass>
             <Operation>1</Operation>
@@ -51,7 +51,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_24x24.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-mdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-mdpi\</RemoteDir>
             <RemoteName>ic_notification.png</RemoteName>
             <DeployClass>Android_NotificationIcon24</DeployClass>
             <Operation>1</Operation>
@@ -60,7 +60,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_36x36.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-ldpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-ldpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
             <DeployClass>Android_LauncherIcon36</DeployClass>
             <Operation>1</Operation>
@@ -69,7 +69,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_72x72.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-hdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-hdpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
             <DeployClass>Android_LauncherIcon72</DeployClass>
             <Operation>1</Operation>
@@ -78,7 +78,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_SplashImage_960x720.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xlarge\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xlarge\</RemoteDir>
             <RemoteName>splash_image.png</RemoteName>
             <DeployClass>Android_SplashImage960</DeployClass>
             <Operation>1</Operation>
@@ -86,17 +86,8 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
-        <DeployFile Include="Android64\Release\colors.xml" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\values\</RemoteDir>
-            <RemoteName>colors.xml</RemoteName>
-            <DeployClass>Android_Colors</DeployClass>
-            <Operation>1</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
         <DeployFile Include="libs\arm64-v8a\libthosttraderapi_wrap.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\arm64-v8a\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\arm64-v8a\</RemoteDir>
             <RemoteName>libthosttraderapi_wrap.so</RemoteName>
             <DeployClass>File</DeployClass>
             <Operation>0</Operation>
@@ -104,8 +95,17 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
+        <DeployFile Include="Android64\Release\colors.xml" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\res\values\</RemoteDir>
+            <RemoteName>colors.xml</RemoteName>
+            <DeployClass>Android_Colors</DeployClass>
+            <Operation>1</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
         <DeployFile Include="qdkkas.txt" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\assets\internal\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\assets\internal\</RemoteDir>
             <RemoteName>qdkkas.txt</RemoteName>
             <DeployClass>ProjectFile</DeployClass>
             <Operation>0</Operation>
@@ -114,7 +114,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="Android64\Release\splash_image_def.xml" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable\</RemoteDir>
             <RemoteName>splash_image_def.xml</RemoteName>
             <DeployClass>AndroidSplashImageDef</DeployClass>
             <Operation>1</Operation>
@@ -123,7 +123,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_144x144.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xxhdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xxhdpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
             <DeployClass>Android_LauncherIcon144</DeployClass>
             <Operation>1</Operation>
@@ -132,7 +132,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_192x192.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xxxhdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xxxhdpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
             <DeployClass>Android_LauncherIcon192</DeployClass>
             <Operation>1</Operation>
@@ -141,7 +141,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_48x48.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-mdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-mdpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
             <DeployClass>Android_LauncherIcon48</DeployClass>
             <Operation>1</Operation>
@@ -149,36 +149,8 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
-        <DeployFile Include="Android64\Release\ctpapp.classes" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\classes\</RemoteDir>
-            <RemoteName>ctpapp.classes</RemoteName>
-            <DeployClass>AndroidClasses</DeployClass>
-            <Operation>64</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_48x48.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xhdpi\</RemoteDir>
-            <RemoteName>ic_notification.png</RemoteName>
-            <DeployClass>Android_NotificationIcon48</DeployClass>
-            <Operation>1</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Android64\Release\libctpapp.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\arm64-v8a\</RemoteDir>
-            <RemoteName>libctpapp.so</RemoteName>
-            <DeployClass>ProjectOutput</DeployClass>
-            <Operation>1</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-            <Required>True</Required>
-        </DeployFile>
         <DeployFile Include="libs\arm64-v8a\libthostmduserapi.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\arm64-v8a\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\arm64-v8a\</RemoteDir>
             <RemoteName>libthostmduserapi.so</RemoteName>
             <DeployClass>File</DeployClass>
             <Operation>0</Operation>
@@ -186,8 +158,26 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
+        <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_48x48.png" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xhdpi\</RemoteDir>
+            <RemoteName>ic_notification.png</RemoteName>
+            <DeployClass>Android_NotificationIcon48</DeployClass>
+            <Operation>1</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
+        <DeployFile Include="GkzySorDef.inc" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\assets\internal\</RemoteDir>
+            <RemoteName>GkzySorDef.inc</RemoteName>
+            <DeployClass>ProjectFile</DeployClass>
+            <Operation>0</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_SplashImage_426x320.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-small\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-small\</RemoteDir>
             <RemoteName>splash_image.png</RemoteName>
             <DeployClass>Android_SplashImage426</DeployClass>
             <Operation>1</Operation>
@@ -195,8 +185,17 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
+        <DeployFile Include="Android64\Release\TopViewCtpAppLite.classes" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\classes\</RemoteDir>
+            <RemoteName>TopViewCtpAppLite.classes</RemoteName>
+            <DeployClass>AndroidClasses</DeployClass>
+            <Operation>64</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_SplashImage_640x480.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-large\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-large\</RemoteDir>
             <RemoteName>splash_image.png</RemoteName>
             <DeployClass>Android_SplashImage640</DeployClass>
             <Operation>1</Operation>
@@ -205,7 +204,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="libs\arm64-v8a\libthostmduserapi_wrap.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\arm64-v8a\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\arm64-v8a\</RemoteDir>
             <RemoteName>libthostmduserapi_wrap.so</RemoteName>
             <DeployClass>File</DeployClass>
             <Operation>0</Operation>
@@ -214,7 +213,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\lib\android\debug\armeabi\libnative-activity.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\armeabi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\armeabi\</RemoteDir>
             <RemoteName>libctpapp.so</RemoteName>
             <DeployClass>AndroidLibnativeArmeabiFile</DeployClass>
             <Operation>1</Operation>
@@ -223,7 +222,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="libs\arm64-v8a\libthosttraderapi.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\arm64-v8a\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\arm64-v8a\</RemoteDir>
             <RemoteName>libthosttraderapi.so</RemoteName>
             <DeployClass>File</DeployClass>
             <Operation>0</Operation>
@@ -232,7 +231,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="Android64\Release\AndroidManifest.xml" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
             <RemoteName>AndroidManifest.xml</RemoteName>
             <DeployClass>ProjectAndroidManifest</DeployClass>
             <Operation>1</Operation>
@@ -241,7 +240,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_36x36.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-hdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-hdpi\</RemoteDir>
             <RemoteName>ic_notification.png</RemoteName>
             <DeployClass>Android_NotificationIcon36</DeployClass>
             <Operation>1</Operation>
@@ -250,7 +249,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_72x72.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xxhdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xxhdpi\</RemoteDir>
             <RemoteName>ic_notification.png</RemoteName>
             <DeployClass>Android_NotificationIcon72</DeployClass>
             <Operation>1</Operation>
@@ -259,7 +258,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_96x96.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xxxhdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xxxhdpi\</RemoteDir>
             <RemoteName>ic_notification.png</RemoteName>
             <DeployClass>Android_NotificationIcon96</DeployClass>
             <Operation>1</Operation>
@@ -267,8 +266,18 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
+        <DeployFile Include="Android64\Release\libTopViewCtpAppLite.so" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\library\lib\arm64-v8a\</RemoteDir>
+            <RemoteName>libTopViewCtpAppLite.so</RemoteName>
+            <DeployClass>ProjectOutput</DeployClass>
+            <Operation>1</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+            <Required>True</Required>
+        </DeployFile>
         <DeployFile Include="Android64\Release\styles.xml" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\values\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\values\</RemoteDir>
             <RemoteName>styles.xml</RemoteName>
             <DeployClass>AndroidSplashStyles</DeployClass>
             <Operation>1</Operation>
@@ -277,7 +286,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\lib\android\debug\mips\libnative-activity.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\mips\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\mips\</RemoteDir>
             <RemoteName>libctpapp.so</RemoteName>
             <DeployClass>AndroidLibnativeMipsFile</DeployClass>
             <Operation>1</Operation>
@@ -286,7 +295,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_96x96.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-xhdpi\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-xhdpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
             <DeployClass>Android_LauncherIcon96</DeployClass>
             <Operation>1</Operation>
@@ -295,7 +304,7 @@
             <Overwrite>True</Overwrite>
         </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_SplashImage_470x320.png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\res\drawable-normal\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\res\drawable-normal\</RemoteDir>
             <RemoteName>splash_image.png</RemoteName>
             <DeployClass>Android_SplashImage470</DeployClass>
             <Operation>1</Operation>
@@ -303,8 +312,17 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
+        <DeployFile Include="MainFmxU.UI.inc" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\assets\internal\</RemoteDir>
+            <RemoteName>MainFmxU.UI.inc</RemoteName>
+            <DeployClass>ProjectFile</DeployClass>
+            <Operation>0</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
         <DeployFile Include="libs\arm64-v8a\libclientencode.so" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\library\lib\arm64-v8a\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\library\lib\arm64-v8a\</RemoteDir>
             <RemoteName>libclientencode.so</RemoteName>
             <DeployClass>File</DeployClass>
             <Operation>0</Operation>
@@ -316,8 +334,17 @@
     <ItemGroup Condition="'$(Platform)'=='Android'"/>
     <ItemGroup Condition="'$(Platform)'=='OSXARM64'"/>
     <ItemGroup Condition="'$(Platform)'=='Win64'">
+        <DeployFile Include="MainFmxU.UI.inc" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
+            <RemoteName>MainFmxU.UI.inc</RemoteName>
+            <DeployClass>ProjectFile</DeployClass>
+            <Operation>0</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
         <DeployFile Include="qdkkas.txt" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\</RemoteDir>
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
             <RemoteName>qdkkas.txt</RemoteName>
             <DeployClass>ProjectFile</DeployClass>
             <Operation>0</Operation>
@@ -325,15 +352,24 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
-        <DeployFile Include="Win64\Release\ctpapp.exe" Condition="'$(Config)'=='Release'">
-            <RemoteDir>ctpapp\</RemoteDir>
-            <RemoteName>ctpapp.exe</RemoteName>
+        <DeployFile Include="Win64\Release\TopViewCtpAppLite.exe" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
+            <RemoteName>TopViewCtpAppLite.exe</RemoteName>
             <DeployClass>ProjectOutput</DeployClass>
             <Operation>0</Operation>
             <LocalCommand/>
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
             <Required>True</Required>
+        </DeployFile>
+        <DeployFile Include="GkzySorDef.inc" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
+            <RemoteName>GkzySorDef.inc</RemoteName>
+            <DeployClass>ProjectFile</DeployClass>
+            <Operation>0</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
         </DeployFile>
     </ItemGroup>
     <ItemGroup Condition="'$(Platform)'=='Linux64'"/>

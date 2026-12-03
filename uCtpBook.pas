@@ -116,6 +116,11 @@ type
     FrozenMargin: Double;                     // 冻结占用的保证金
     FrozenCommission: Double;                 // 冻结的手续费
     FrozenFlag: Integer;                      // 计算冻结标志 0未计算 1已计算
+    // ---- 下面 3 个是订单表格要用的: 原结构里没有, 但订单表要显示"报单时间/成交均价" ----
+    InsertTime: TThostFtdcTimeType;           // [Delphi 新增] 报单时间 HH:MM:SS
+    FilledVol: Integer;                       // [Delphi 新增] 累计成交手数(自己累加, 不能只靠
+                                              //   VolumeTraded: 成交回报可能比订单状态回报先到)
+    FilledAmt: Double;                        // [Delphi 新增] 累计成交金额 Σ(价×量), 均价 = 金额/手数
   end;
 
   TMyPositionDetail = record
@@ -142,6 +147,7 @@ type
     PriceTick: Double;        // 最小变动价位
     LongRate: Double;         // 多头保证金率(按金额); 柜台常填 0
     ShortRate: Double;        // 空头保证金率
+    ExchangeID: TThostFtdcExchangeIDType;  // 交易所代码(报单必填字段)
     Known: Boolean;           // 是否真的查到过
   end;
 
@@ -343,9 +349,14 @@ type
     procedure ApplyBrokerPosition(AData: PThostFtdcInvestorPositionField);
     procedure EndPositionSync;
     procedure ApplyInstrument(AData: PThostFtdcInstrumentField);
+    { 查询过的合约返回柜台给的交易所代码(报单 ExchangeID 必填); 没查过返回 ''。 }
+    function InstrumentExchange(const AInst: string): string;
     // ---- 回报(增量) ----
     function ApplyOrder(AData: PThostFtdcOrderField): string;
     function ApplyTrade(AData: PThostFtdcTradeField): string;
+    { 把账本里所有订单(每个持仓的多单/空单各一张表)拍平成一份, 供订单表格显示。
+      返回条数; AList 由调用方创建/释放。锁内拷贝, 主线程随便用。 }
+    function SnapshotOrders(AList: TList<TMyPositionOrder>): Integer;
     procedure UpdateTick(AData: PThostFtdcDepthMarketDataField);
     { 取某合约的最新一笔行情(值拷贝)。返回 False = 这个合约还没来过行情。
       行情线程写、主线程读都能直接调, 内部加锁。 }
@@ -977,14 +988,30 @@ begin
       M := GetMultiple(P, Instr);
     end);
 
+    // 同一合约今/昨仓分开两行回报(openctp 等): 总仓/今仓/昨仓要按行累加。
+    // 但累加必须以"一趟查询"为界, 否则成交后自动重查一遍就翻倍 ——
+    // FSyncSeen 在 BeginPositionSync 里清空、每行收尾登记, 所以
+    // ContainsKey=False 即本趟该合约的第一行, 先把账本值清零再累加。
+    Phase('本趟首行清零', procedure begin
+      if not FSyncSeen.ContainsKey(Instr) then
+      begin
+        P.LongPostion := 0;  P.LongTDPostion := 0;  P.LongYDPostion := 0;
+        P.ShortPostion := 0; P.ShortTDPostion := 0; P.ShortYDPostion := 0;
+        P.LongFrozen := 0;   P.ShortFrozen := 0;
+      end;
+    end);
+
     Dir := Ord(AData^.PosiDirection);
+
     if Dir = CT_PD_SHORT then
     begin
       Phase('空头字段', procedure begin
-        P.ShortPostion := AData^.Position;
-        P.ShortYDPostion := AData^.YdPosition;
-        P.ShortTDPostion := AData^.TodayPosition;
-        P.ShortFrozen := AData^.ShortFrozen;
+        // 今/昨两行分开回报: 每行的 Position=该行手数, YdPosition/TodayPosition
+        // 各自只在自己那行有值(另一行为 0), 累加即合并; 单行制柜台只有一行, 不受影响
+        P.ShortPostion := P.ShortPostion + AData^.Position;
+        P.ShortYDPostion := P.ShortYDPostion + AData^.YdPosition;
+        P.ShortTDPostion := P.ShortTDPostion + AData^.TodayPosition;
+        P.ShortFrozen := P.ShortFrozen + AData^.ShortFrozen;
         P.ShortCost := AData^.PositionCost;
         // 空头今仓均价 = (持仓成本/乘数 - 昨仓手数*昨结算) / 今仓手数
         if (M > 0) and (P.ShortTDPostion > 0) then
@@ -1010,10 +1037,12 @@ begin
     begin
       // '2'=多头; '1'=净持仓(金融期货单边), 统一按多头一个方向记
       Phase('多头字段', procedure begin
-        P.LongPostion := AData^.Position;
-        P.LongYDPostion := AData^.YdPosition;
-        P.LongTDPostion := AData^.TodayPosition;
-        P.LongFrozen := AData^.LongFrozen;
+        // 今/昨两行分开回报: 每行的 Position=该行手数, YdPosition/TodayPosition
+        // 各自只在自己那行有值(另一行为 0), 累加即合并; 单行制柜台只有一行, 不受影响
+        P.LongPostion := P.LongPostion + AData^.Position;
+        P.LongYDPostion := P.LongYDPostion + AData^.YdPosition;
+        P.LongTDPostion := P.LongTDPostion + AData^.TodayPosition;
+        P.LongFrozen := P.LongFrozen + AData^.LongFrozen;
         P.LongCost := AData^.PositionCost;
         if (M > 0) and (P.LongTDPostion > 0) then
         begin
@@ -1081,7 +1110,19 @@ begin
     FLock.Leave;
   end;
 end;
-
+function TCtpBook.InstrumentExchange(const AInst: string): string;
+var
+  Info: TInstrumentInfo;
+begin
+  Result := '';
+  FLock.Enter;
+  try
+    if FInst.TryGetValue(Trim(AInst), Info) then
+      Result := SF(Info.ExchangeID, SizeOf(Info.ExchangeID));
+  finally
+    FLock.Leave;
+  end;
+end;
 procedure TCtpBook.ApplyInstrument(AData: PThostFtdcInstrumentField);
 var
   Instr: string;
@@ -1101,6 +1142,7 @@ begin
     Info.PriceTick := AData^.PriceTick;
     Info.LongRate := AData^.LongMarginRatio;
     Info.ShortRate := AData^.ShortMarginRatio;
+    Info.ExchangeID := AData^.ExchangeID;
     Info.Known := True;
     FInst.AddOrSetValue(Instr, Info);
     if FIdx.TryGetValue(Instr, P) then
@@ -1202,6 +1244,7 @@ begin
     O.IsBuy := Dir;
     O.IsOpen := OffFlag;
     O.OrderStatus := Ord(AData^.OrderStatus);
+    O.InsertTime := AData^.InsertTime;        // 订单表"报单时间"列
     O.Volume := AData^.VolumeTotalOriginal;
     O.RefTradeVolume := O.TradeVolume;
     O.TradeVolume := AData^.VolumeTraded;
@@ -1232,6 +1275,10 @@ var
   Pr, M, TDPrice, Profit, C: Double;
   D: TMyPositionDetail;
   Avg, FloatNow: Double;
+  OL: TList<TMyPositionOrder>;   // 该方向的订单表(累计成交金额用)
+  O2: TMyPositionOrder;
+  RefT, SysT: string;
+  K: Integer;
 begin
   Result := '';
   if AData = nil then
@@ -1252,6 +1299,27 @@ begin
     OffFlag := Ord(AData^.OffsetFlag);
     P := GetPos(Instr, True);
     M := GetMultiple(P, Instr);
+    // ---- 把这笔成交累计到对应订单: 订单表的"成交均价"= FilledAmt / FilledVol ----
+    // 成交回报里带 OrderRef / OrderSysID(柜台不一定两个都填), 与订单回报用同一套键匹配;
+    // 匹配不到(正常发生在"别人的单"或查询来的成交)就算了, 不能影响后面的账本计算。
+    RefT := SF(AData^.OrderRef, SizeOf(AData^.OrderRef));
+    SysT := SF(AData^.OrderSysID, SizeOf(AData^.OrderSysID));
+    if Dir = CT_BUY then
+      OL := P.LongOrder
+    else
+      OL := P.ShortOrder;
+    for K := 0 to OL.Count - 1 do
+    begin
+      O2 := OL[K];
+      if ((SysT <> '') and (SF(O2.OrderSysID, SizeOf(O2.OrderSysID)) = SysT))
+         or ((RefT <> '') and (SF(O2.OrderRef, SizeOf(O2.OrderRef)) = RefT)) then
+      begin
+        Inc(O2.FilledVol, Vol);
+        O2.FilledAmt := O2.FilledAmt + Pr * Vol;
+        OL[K] := O2;
+        Break;
+      end;
+    end;
 
     // ---- 明细 ----
     Inc(FDetailSeq);
@@ -1409,6 +1477,40 @@ begin
   end;
 end;
 
+{ 把账本里全部订单拍平。注意订单是挂在"持仓"下面的(每个合约、多空各一张表),
+  界面要的是"所有订单一张表", 所以这里要遍历一遍。FOrderSeq 是自增序号,
+  界面按它倒序就是"最新在最上面"。 }
+function TCtpBook.SnapshotOrders(AList: TList<TMyPositionOrder>): Integer;
+var
+  P: TMyPosition;
+  I: Integer;
+  O: TMyPositionOrder;
+begin
+  Result := 0;
+  if AList = nil then
+    Exit;
+  AList.Clear;
+  FLock.Enter;
+  try
+    for P in FPos do
+    begin
+      for I := 0 to P.LongOrder.Count - 1 do
+      begin
+        O := P.LongOrder[I];
+        AList.Add(O);
+      end;
+      for I := 0 to P.ShortOrder.Count - 1 do
+      begin
+        O := P.ShortOrder[I];
+        AList.Add(O);
+      end;
+    end;
+    Result := AList.Count;
+  finally
+    FLock.Leave;
+  end;
+end;
+
 procedure TCtpBook.UpdateTick(AData: PThostFtdcDepthMarketDataField);
 var
   Instr: string;
@@ -1445,11 +1547,73 @@ begin
     FLock.Leave;
   end;
 end;
+{ 名称关键字搜索的两个工具(LatestTick 第④段专用):
+  ExchangeInstID 里是 TORA 名称的 UTF-8 原始字节(StockTickToCtp 写入),
+  关键字也转 UTF-8 字节后做朴素子串查找, 全程不过 codepage 转换, 中文不损坏。 }
+function U8BytesContain(const Hay, Needle: TBytes): Boolean;
+var
+  I, J, N: Integer;
+begin
+  Result := False;
+  N := Length(Needle);
+  if (N = 0) or (N > Length(Hay)) then
+    Exit;
+  for I := 0 to Length(Hay) - N do
+  begin
+    J := 0;
+    while (J < N) and (Hay[I + J] = Needle[J]) do
+      Inc(J);
+    if J = N then
+      Exit(True);
+  end;
+end;
+
+{ 含非 ASCII 字符(中文等)即视为名称关键字: 纯代码输入(数字/后缀)不走名称扫描 }
+function HasNonAscii(const S: string): Boolean;
+var
+  C: Char;
+begin
+  Result := False;
+  for C in S do
+    if Ord(C) > 127 then
+      Exit(True);
+end;
 
 function TCtpBook.LatestTick(const AInstr: string;
   out AData: TThostFtdcDepthMarketDataField): Boolean;
 var
-  Key: string;
+  Key, Base: string;
+  Cands: TArray<string>;
+  I: Integer;
+  KeyU8, KeyAcp, Hay: TBytes;
+  A: AnsiString;
+  L: Integer;
+  P: TPair<string, TThostFtdcDepthMarketDataField>;
+
+  { 裸代码 → 候选带后缀键(与 uStockMd.SubscribeEx 同一套猜测规则)。
+    期货键不带后缀, 不进这里; 股票/期权 tick 的键由 StockTickToCtp 写入时带后缀。 }
+  function GuessCandidates(const ACode: string): TArray<string>;
+  begin
+    Result := nil;
+    if Length(ACode) = 8 then
+    begin
+      // 期权 8 位: 9 开头=深交所, 其余=上交所
+      if ACode[1] = '9' then
+        Result := TArray<string>.Create(ACode + '.SZ', ACode + '.SH')
+      else
+        Result := TArray<string>.Create(ACode + '.SH', ACode + '.SZ');
+    end
+    else if Length(ACode) = 6 then
+    begin
+      // 股票/指数 6 位: 按首位猜(纯指数类代码两地都有可能, 全后缀轮询)
+      if (ACode[1] = '6') or (ACode[1] = '5') or (ACode[1] = '9') then
+        Result := TArray<string>.Create(ACode + '.SH', ACode + '.SZ', ACode + '.BJ')
+      else if (ACode[1] = '0') or (ACode[1] = '3') then
+        Result := TArray<string>.Create(ACode + '.SZ', ACode + '.SH')
+      else
+        Result := TArray<string>.Create(ACode + '.SH', ACode + '.SZ', ACode + '.BJ');
+    end;
+  end;
 begin
   FillChar(AData, SizeOf(TThostFtdcDepthMarketDataField), 0);
   Result := False;
@@ -1458,7 +1622,56 @@ begin
     Exit;
   FLock.Enter;
   try
+    // ① 期货: 原样键精确匹配(rb2701 这种大小写敏感, CTP 回报原样)
     Result := FTicks.TryGetValue(Key, AData);
+    // ② 大小写容错: 用户手输 'RB2701' 也能命中
+    if not Result then
+      Result := FTicks.TryGetValue(UpperCase(Key), AData);
+    // ③ 股票/期权: 裸代码(000300 / 10011484)按规则补后缀轮询;
+    //    键里已带后缀的直接走 ① 命中, 不进这里
+    if not Result then
+    begin
+      Base := UpperCase(Key);
+      Cands := GuessCandidates(Base);
+      for I := 0 to High(Cands) do
+        if FTicks.TryGetValue(Cands[I], AData) then
+        begin
+          Result := True;
+          Break;
+        end;
+    end;
+    // ④ 名称关键字: 输入含中文(如"科创50购12月")时, 扫描全部 tick 的
+    //    ExchangeInstID(名称, UTF-8 原始字节)做子串匹配, 命中第一个即返回。
+    //    期货 tick 该字段全 0(空)天然不命中, 无需特判;
+    //    只有 ①②③ 全落空才进来, 期货正常路径零开销。
+    if (not Result) and HasNonAscii(Key) then
+    begin
+      // 双编码关键字: TORA 名称字节可能是 UTF-8, 也可能是 GBK(工程显示路径
+      // 走 ACP, 若名称按 GBK 下发则显示正常但字节不是 UTF-8)。两种都备着,
+      // 任一命中即可; KeyAcp 为空(纯 ASCII, 不会到这里)时匹配函数返回 False。
+      KeyU8 := TEncoding.UTF8.GetBytes(Key);
+      A := AnsiString(Key);                  // Unicode → 系统 ACP(GBK) 字节
+      SetLength(KeyAcp, Length(A));
+      if Length(A) > 0 then
+        Move(PAnsiChar(A)^, KeyAcp[0], Length(A));
+      for P in FTicks do
+      begin
+        L := 0;
+        while (L < SizeOf(P.Value.ExchangeInstID))
+          and (P.Value.ExchangeInstID[L] <> #0) do
+          Inc(L);
+        if L = 0 then
+          Continue;                       // 无名称(期货/指数), 跳过
+        SetLength(Hay, L);
+        Move(P.Value.ExchangeInstID[0], Hay[0], L);
+        if U8BytesContain(Hay, KeyU8) or U8BytesContain(Hay, KeyAcp) then
+        begin
+          AData := P.Value;
+          Result := True;
+          Break;
+        end;
+      end;
+    end;
   finally
     FLock.Leave;
   end;

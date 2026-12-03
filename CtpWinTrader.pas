@@ -16,6 +16,7 @@ uses
 const
   CTP_TRADERSPI_SLOTS = 178;   // CThostFtdcTraderSpi 虚函数个数(全量, 见头文件)
   CTP_MDSPI_SLOTS     = 13;    // CThostFtdcMdSpi 虚函数个数
+  CTP_JSD = '结算单确认完成';
   DLL_SM_TRADE = 'thosttraderapi_sm.dll';
   DLL_SE_TRADE = 'thosttraderapi_se.dll';
   DLL_MD    = 'thostmduserapi_se.dll';
@@ -38,32 +39,37 @@ type
   TTradeApiIdx = record
     Release, Init, RegisterFront, RegisterSpi, SubPrivTopic, SubPubTopic,
     ReqAuthenticate, ReqUserLogin, ReqUserLoginSM,   // = -1 表示该版 DLL 无此方法
+    ReqSettlementInfoConfirm,      // 结算单确认(登录后必做, 否则柜台拒单)
+    ReqOrderInsert,
+    ReqOrderAction,                // 撤单(订单表格双击用)
     ReqQryInvestorPosition, ReqQryTradingAccount,
     ReqQryInstrument, ReqQryInvestorPositionDetail: Integer;
   end;
   TTradeSpiIdx = record
     OnFrontConnected, OnFrontDisconnected, OnRspAuthenticate, OnRspUserLogin,
+    OnRspSettlementInfoConfirm,
     OnRspError, OnRspQryInvestorPosition, OnRspQryTradingAccount,
     OnRspQryInstrument, OnRspQryInvestorPositionDetail,
     OnRspOrderInsert, OnRtnOrder, OnRtnTrade,
-    OnErrRtnOrderInsert, OnErrRtnOrderAction: Integer;
+    OnErrRtnOrderInsert, OnErrRtnOrderAction,
+    OnRspOrderAction: Integer;
   end;
 const
   APIIDX_SMNEW: TTradeApiIdx = (Release:1; Init:2; RegisterFront:6; RegisterSpi:9;
     SubPrivTopic:10; SubPubTopic:11; ReqAuthenticate:12; ReqUserLogin:17;
-    ReqUserLoginSM:102; ReqQryInvestorPosition:46; ReqQryTradingAccount:47;
+    ReqUserLoginSM:102; ReqSettlementInfoConfirm:32; ReqOrderInsert:27; ReqOrderAction:30; ReqQryInvestorPosition:46; ReqQryTradingAccount:47;
     ReqQryInstrument:55; ReqQryInvestorPositionDetail:60);
   APIIDX_SMOLD: TTradeApiIdx = (Release:1; Init:2; RegisterFront:5; RegisterSpi:8;
     SubPrivTopic:9; SubPubTopic:10; ReqAuthenticate:11; ReqUserLogin:14;
-    ReqUserLoginSM:97; ReqQryInvestorPosition:43; ReqQryTradingAccount:44;
+    ReqUserLoginSM:97; ReqSettlementInfoConfirm:29; ReqOrderInsert:24; ReqOrderAction:27; ReqQryInvestorPosition:43; ReqQryTradingAccount:44;
     ReqQryInstrument:51; ReqQryInvestorPositionDetail:55);
   APIIDX_SEOLD: TTradeApiIdx = (Release:0; Init:1; RegisterFront:4; RegisterSpi:7;
     SubPrivTopic:8; SubPubTopic:9; ReqAuthenticate:10; ReqUserLogin:13;
-    ReqUserLoginSM:-1; ReqQryInvestorPosition:42; ReqQryTradingAccount:43;
+    ReqUserLoginSM:-1; ReqSettlementInfoConfirm:28; ReqOrderInsert:23; ReqOrderAction:26; ReqQryInvestorPosition:42; ReqQryTradingAccount:43;
     ReqQryInstrument:50; ReqQryInvestorPositionDetail:55);
   APIIDX_SENEW: TTradeApiIdx = (Release:0; Init:1; RegisterFront:5; RegisterSpi:8;
     SubPrivTopic:9; SubPubTopic:10; ReqAuthenticate:11; ReqUserLogin:14;
-    ReqUserLoginSM:-1; ReqQryInvestorPosition:43; ReqQryTradingAccount:44;
+    ReqUserLoginSM:-1; ReqSettlementInfoConfirm:29; ReqOrderInsert:24; ReqOrderAction:27; ReqQryInvestorPosition:43; ReqQryTradingAccount:44;
     ReqQryInstrument:51; ReqQryInvestorPositionDetail:56);
   { SPI 布局: SM 新版在 OnRspAuthenticate(3) 后插了 OnRtnPrivateSeqNo(4) → OnRspUserLogin=5;
     SM 6.7.0 / SE 全系 OnRspUserLogin=4; OnRspError 三个布局各不相同(72/72/73), 不能混用。
@@ -74,23 +80,23 @@ const
       SM 旧: 11 / 38 / 42 / 73 / 74 / 75 / 76
       SE   : 11 / 38 / 43 / 74 / 75 / 76 / 77 }
   SPIIDX_SMNEW: TTradeSpiIdx = (OnFrontConnected:0; OnFrontDisconnected:1;
-    OnRspAuthenticate:3; OnRspUserLogin:5; OnRspError:75;
+    OnRspAuthenticate:3; OnRspUserLogin:5; OnRspSettlementInfoConfirm:17; OnRspError:75;
     OnRspQryInvestorPosition:31; OnRspQryTradingAccount:32;
     OnRspQryInstrument:40; OnRspQryInvestorPositionDetail:45;
     OnRspOrderInsert:12; OnRtnOrder:76; OnRtnTrade:77;
-    OnErrRtnOrderInsert:78; OnErrRtnOrderAction:79);
+    OnErrRtnOrderInsert:78; OnErrRtnOrderAction:79; OnRspOrderAction:15);
   SPIIDX_SMOLD: TTradeSpiIdx = (OnFrontConnected:0; OnFrontDisconnected:1;
-    OnRspAuthenticate:3; OnRspUserLogin:4; OnRspError:72;
+    OnRspAuthenticate:3; OnRspUserLogin:4; OnRspSettlementInfoConfirm:16; OnRspError:72;
     OnRspQryInvestorPosition:30; OnRspQryTradingAccount:31;
     OnRspQryInstrument:38; OnRspQryInvestorPositionDetail:42;
     OnRspOrderInsert:11; OnRtnOrder:73; OnRtnTrade:74;
-    OnErrRtnOrderInsert:75; OnErrRtnOrderAction:76);
+    OnErrRtnOrderInsert:75; OnErrRtnOrderAction:76; OnRspOrderAction:14);
   SPIIDX_SE: TTradeSpiIdx = (OnFrontConnected:0; OnFrontDisconnected:1;
-    OnRspAuthenticate:3; OnRspUserLogin:4; OnRspError:73;
+    OnRspAuthenticate:3; OnRspUserLogin:4; OnRspSettlementInfoConfirm:16; OnRspError:73;
     OnRspQryInvestorPosition:30; OnRspQryTradingAccount:31;
     OnRspQryInstrument:38; OnRspQryInvestorPositionDetail:43;
     OnRspOrderInsert:11; OnRtnOrder:74; OnRtnTrade:75;
-    OnErrRtnOrderInsert:76; OnErrRtnOrderAction:77);
+    OnErrRtnOrderInsert:76; OnErrRtnOrderAction:77; OnRspOrderAction:14);
 
 type
   // ---- DLL 静态工厂(Win64: Delphi 默认调用约定即 MS x64) ----
@@ -121,6 +127,8 @@ type
     FVtbl: array[0..CTP_TRADERSPI_SLOTS - 1] of Pointer;
     FReqID: Integer;
     FLoggedIn: Boolean;
+    FMaxOrderRef: Int64;           // 登录应答里的 MaxOrderRef(报单引用的起始值)
+    FOrderRefN: Int64;             // 本次会话已发过的报单数: OrderRef = MaxOrderRef + N
     FConnected: Boolean;           // 前置已连上(还没登录也算) —— 区分"在等连接"和"在等登录"
     FInitTick: UInt64;             // Init() 完成时刻(GetTickCount64), 用来量"等前置"等了多久
     FLastWaitNote: Integer;        // 上一次"仍在等待"提示时的秒数(每 10s 最多一条)
@@ -156,6 +164,14 @@ type
     // ---- 本地账本(自己算持仓/资金) ----
     FBook: TCtpBook;
     FPosSyncPending: Boolean;      // 已发出持仓查询, 下一条持仓回报就是新一轮同步的起点
+    // ---- 查询流控补发队列 ----
+    // CTP 交易前置对查询类请求限"每秒 1 笔", 登录成功时资金+持仓两笔连发,
+    // 第二笔必被拒(返回非0, 柜台不回调)。被拒的进补发队列, PumpQueries 由
+    // 界面定时器每拍调用, 到点错峰重发(仍被拒顺延, 最多 6 次后放弃)。
+    FPendAcctAt: UInt64;           // 资金查询补发时刻(GetTickCount64), 0=无待发
+    FPendPosAt: UInt64;            // 持仓查询补发时刻, 0=无待发
+    FPendAcctN: Integer;           // 资金查询已补发次数
+    FPendPosN: Integer;            // 持仓查询已补发次数
     FInstQry: TStringList;         // 待查合约队列(回调里只入队, 主线程再发请求)
     FAutoSubQ: TStringList;        // 待自动订阅合约队列(持仓/成交带来的), 主线程再发
     FInstQrySending: string;       // 已发出、还没收到应答的合约查询(一次只发一笔防流控)
@@ -170,10 +186,14 @@ type
     function SendLoginSM: Integer;
     function SendMdLogin: Integer;
     function SendLogin: Integer;   // 普通(非国密)登录, 用于连到普通前置时
+    procedure SendSettlementConfirm;  // 结算单确认(登录成功后调, 下单前置步骤)
     function SendAuthenticate: Integer;  // 终端认证 ReqAuthenticate(未认证 ErrorID=64 时必需)
     procedure DoSubscribeList(AList: TStringList; Sub: Boolean);
     procedure DispatchTick(AData: PThostFtdcDepthMarketDataField);
   public
+    // 最近一笔 SendOrder 用的 OrderRef(计划策略引擎用它把"刚发的单"和回报对上)。
+    // SendOrder 只会在主线程被调, 这里读写都在主线程, 不用加锁。
+    LastOrderRef: string;
     // ---- 供 SPI 回调转发的处理(回调在 API 线程, 只允许 Push/改标志) ----
     procedure OnFrontConnected;
     procedure OnFrontDisconnected(Reason: Integer);
@@ -183,6 +203,7 @@ type
     procedure OnRspError(pRspInfo: PThostFtdcRspInfoField);
     procedure OnRspQryTradingAccount(pAccount: PThostFtdcTradingAccountField;
       pRspInfo: PThostFtdcRspInfoField; bIsLast: Boolean);
+    procedure OnRspSettlementInfoConfirm(pRspInfo: PThostFtdcRspInfoField);
     procedure OnRspQryInvestorPosition(pPosition: PThostFtdcInvestorPositionField;
       pRspInfo: PThostFtdcRspInfoField; bIsLast: Boolean);
     procedure OnRspQryInstrument(pInstrument: PThostFtdcInstrumentField;
@@ -194,6 +215,8 @@ type
     procedure OnRspOrderInsert(pInput: PThostFtdcInputOrderField;
       pRspInfo: PThostFtdcRspInfoField);
     procedure OnErrRtnOrderInsert(pInput: PThostFtdcInputOrderField;
+      pRspInfo: PThostFtdcRspInfoField);
+    procedure OnRspOrderAction(pInput: PThostFtdcInputOrderActionField;
       pRspInfo: PThostFtdcRspInfoField);
     procedure OnMdFrontConnected;
     procedure OnMdFrontDisconnected(Reason: Integer);
@@ -219,11 +242,28 @@ type
       const ABrokerID, AUserID, APassword: string);
     procedure Subscribe(const AInstruments: string);   // 逗号分隔
     procedure UnSubscribe(const AInstruments: string); // 逗号分隔
-    procedure ReqQryTradingAccount;
-    procedure ReqQryInvestorPosition;
+    { 查询类请求返回 API 返回值: 0=已发出, 非0=被拒(最常见是 CTP 流控:
+      交易前置每秒只放行 1 笔查询, 登录后认证/结算确认刚连发完就点查询会撞上)。 }
+    function ReqQryTradingAccount: Integer;
+    function ReqQryInvestorPosition: Integer;
+    { 提交一笔限价单。返回 '' = 请求已提交(是否成交看 [TRADE]/报单回报),
+      否则为错误说明。价格由调用方决定(通常对手价); 上期所"平今"需另发 CloseToday。 }
+    function SendOrder(const AInstrumentID: string; ABuy: Boolean; AOpen: Integer ;
+      ALimitPrice: Double; AVolume: Integer): string;
+    { 撤单。AFrontID/ASessionID + AOrderRef 定位本会话内的报单(首选);
+      换过会话(重连)后这三样失效, 则用 AExchangeID + AOrderSysID。
+      返回 '' = 请求已提交(结果看 [订单] 撤单回报), 否则为错误说明。 }
+    function SendCancelOrder(const AInstrumentID, AOrderRef: string;
+      AFrontID, ASessionID: Integer;
+      const AExchangeID, AOrderSysID: string): string;
     { 查合约静态信息(乘数/最小变动/保证金率)。账本靠它把保证金算准;
       查不到也能跑, 会由持仓查询反推。 }
     procedure ReqQryInstrument(const AInstrumentID: string);
+    { 查询流控补发: 被拒的查询登记一个补发时刻, PumpQueries 由界面定时器每拍
+      调用, 到点重发; 仍被拒则顺延 1.5 秒, 最多 6 次后放弃并留日志。 }
+    procedure ScheduleQryPosition(const ADelayMs: Cardinal);  // 补发持仓查询
+    procedure ScheduleQryAccount(const ADelayMs: Cardinal);   // 补发资金查询
+    procedure PumpQueries;                                    // 界面 tmr1 每拍调用
     { 本地账本: 只读接口 + 把当前算出来的资金/持仓写进日志(Push) }
     property Book: TCtpBook read FBook;
     procedure ReportLocalBook;
@@ -461,6 +501,16 @@ begin
     on E: Exception do CbFail('交易OnRspUserLogin', E);
   end;
 end;
+procedure CbTradeOnRspSettlementInfoConfirm(Spi: Pointer;
+  pConfirm: PThostFtdcSettlementInfoConfirmField;
+  pRspInfo: PThostFtdcRspInfoField; nRequestID: Integer; bIsLast: Boolean);
+begin
+  try
+    if GTrader <> nil then GTrader.OnRspSettlementInfoConfirm(pRspInfo);
+  except
+    on E: Exception do CbFail('交易OnRspSettlementInfoConfirm', E);
+  end;
+end;
 procedure CbTradeOnRspError(Spi: Pointer; pRspInfo: PThostFtdcRspInfoField;
   nRequestID: Integer; bIsLast: Boolean);
 begin
@@ -546,6 +596,17 @@ begin
       GTrader.OnErrRtnOrderInsert(pInputOrder, pRspInfo);
   except
     on E: Exception do CbFail('交易OnErrRtnOrderInsert', E);
+  end;
+end;
+procedure CbTradeOnRspOrderAction(Spi: Pointer;
+  pInputOrderAction: PThostFtdcInputOrderActionField; pRspInfo: PThostFtdcRspInfoField;
+  nRequestID: Integer; bIsLast: Boolean);
+begin
+  try
+    if GTrader <> nil then
+      GTrader.OnRspOrderAction(pInputOrderAction, pRspInfo);
+  except
+    on E: Exception do CbFail('交易OnRspOrderAction', E);
   end;
 end;
 procedure CbMdOnFrontConnected(Spi: Pointer);
@@ -884,6 +945,7 @@ begin
   FVtbl[FSpiIdx.OnFrontDisconnected]      := @CbTradeOnFrontDisconnected;
   FVtbl[FSpiIdx.OnRspAuthenticate]        := @CbTradeOnRspAuthenticate;
   FVtbl[FSpiIdx.OnRspUserLogin]           := @CbTradeOnRspUserLogin;
+  FVtbl[FSpiIdx.OnRspSettlementInfoConfirm] := @CbTradeOnRspSettlementInfoConfirm;
   FVtbl[FSpiIdx.OnRspError]               := @CbTradeOnRspError;
   FVtbl[FSpiIdx.OnRspQryTradingAccount]   := @CbTradeOnRspQryTradingAccount;
   FVtbl[FSpiIdx.OnRspQryInvestorPosition] := @CbTradeOnRspQryInvestorPosition;
@@ -892,6 +954,7 @@ begin
   FVtbl[FSpiIdx.OnRtnTrade]               := @CbTradeOnRtnTrade;
   FVtbl[FSpiIdx.OnRspOrderInsert]         := @CbTradeOnRspOrderInsert;
   FVtbl[FSpiIdx.OnErrRtnOrderInsert]      := @CbTradeOnErrRtnOrderInsert;
+  FVtbl[FSpiIdx.OnRspOrderAction]         := @CbTradeOnRspOrderAction;
   FVtblHolder[0] := @FVtbl[0];         // vptr 单元 -> 虚表首地址
   FSpiObj := @FVtblHolder[0];          // 伪造 C++ 对象
 end;
@@ -942,7 +1005,7 @@ begin
     FFlowPath := AFlowPath
   else
     FFlowPath := ExtractFilePath(ParamStr(0)) + 'flow';
-  ForceDirectories(FFlowPath);
+  ForceDirectories(FFlowPath); // 当出错误提示：[EXC] EInOutError: Unable to create directory 可以自己手动在程序目录创建flow mdflow目录。
   BuildTradeSpi;
   A := AnsiString(FFlowPath);
   Push('[SYS] CreateFtdcTraderApi 准备'+' 流文件 '+A);
@@ -1186,36 +1249,49 @@ begin
     SL.Free;
   end;
 end;
-procedure TCtpWinTrader.ReqQryTradingAccount;
+function TCtpWinTrader.ReqQryTradingAccount: Integer;
 var
   Qry: TThostFtdcQryTradingAccountField;
   Fn: TApiReq2;
 begin
+  Result := -1;
   if FApi = nil then
     Exit;
   FillChar(Qry, SizeOf(Qry), 0);
   FBuf(Qry.BrokerID, FBrokerID, SizeOf(Qry.BrokerID));
   Fn := TApiReq2(Vt(FApi, FApiIdx.ReqQryTradingAccount));
-  Push('[SYS] 查询资金...');
-  Fn(FApi, @Qry, FReqID);
+  Result := Fn(FApi, @Qry, FReqID);
   Inc(FReqID);
+  if Result <> 0 then
+    Push('[SYS] 查询资金请求未发出, 返回=' + IntToStr(Result)
+      + ' —— CTP 流控(每秒1笔)/前置未就绪, 1~2秒后再试')
+  else
+    Push('[SYS] 查询资金...');
 end;
-procedure TCtpWinTrader.ReqQryInvestorPosition;
+function TCtpWinTrader.ReqQryInvestorPosition: Integer;
 var
   Qry: TThostFtdcQryInvestorPositionField;
   Fn: TApiReq2;
 begin
+  Result := -1;
   if FApi = nil then
     Exit;
   FillChar(Qry, SizeOf(Qry), 0);
   FBuf(Qry.BrokerID, FBrokerID, SizeOf(Qry.BrokerID));
   FBuf(Qry.InvestorID, FUserID, SizeOf(Qry.InvestorID));
   Fn := TApiReq2(Vt(FApi, FApiIdx.ReqQryInvestorPosition));
-  Push('[SYS] 查询持仓...');
-  // 这一趟回报要整体替换本地持仓: 第一条回报时开新一轮同步, bIsLast 时收口
+  // 这一趟回报要整体替换本地持仓: 第一条回报时开新一轮同步, bIsLast 时收口。
+  // 注意: 请求被流控拒绝时柜台不会回调, 这个标志留着也无害(下一趟成功查询的
+  // 第一条回报照样会触发 BeginPositionSync)。
   FPosSyncPending := True;
-  Fn(FApi, @Qry, FReqID);
+  Result := Fn(FApi, @Qry, FReqID);
   Inc(FReqID);
+  if Result <> 0 then
+    Push('[SYS] 查询持仓请求未发出, 返回=' + IntToStr(Result)
+      + ' —— CTP 流控(每秒1笔)/前置未就绪: 登录后刚连发过认证/结算确认等查询时'
+      + '会撞上, 1~2秒后再试')
+  else
+    Push('[SYS] 查询持仓...');
 end;
 procedure TCtpWinTrader.ReqQryInstrument(const AInstrumentID: string);
 var
@@ -1232,6 +1308,264 @@ begin
   Fn(FApi, @Qry, FReqID);
   Inc(FReqID);
 end;
+{ 查询流控补发三件套。调度在哪条线程都行(UInt64 对齐写 x64 上是原子的),
+  PumpQueries 只在主线程被调, 与界面的其它查询天然串行。 }
+procedure TCtpWinTrader.ScheduleQryPosition(const ADelayMs: Cardinal);
+begin
+  FPendPosAt := TThread.GetTickCount64 + ADelayMs;
+  FPendPosN := 0;
+end;
+procedure TCtpWinTrader.ScheduleQryAccount(const ADelayMs: Cardinal);
+begin
+  FPendAcctAt := TThread.GetTickCount64 + ADelayMs;
+  FPendAcctN := 0;
+end;
+procedure TCtpWinTrader.PumpQueries;
+var
+  T: UInt64;
+begin
+  T := TThread.GetTickCount64;
+  if (FPendAcctAt <> 0) and (T >= FPendAcctAt) then
+  begin
+    FPendAcctAt := 0;
+    Inc(FPendAcctN);
+    if ReqQryTradingAccount <> 0 then
+      if FPendAcctN < 6 then
+        FPendAcctAt := T + 1500        // 仍被拒: 顺延 1.5 秒再试
+      else
+        Push('[SYS] 查询资金连续 6 次被流控拒绝, 放弃自动补发, 请手动查询');
+  end;
+  if (FPendPosAt <> 0) and (T >= FPendPosAt) then
+  begin
+    FPendPosAt := 0;
+    Inc(FPendPosN);
+    if ReqQryInvestorPosition <> 0 then
+      if FPendPosN < 6 then
+        FPendPosAt := T + 1500
+      else
+        Push('[SYS] 查询持仓连续 6 次被流控拒绝, 放弃自动补发, 请手动查询');
+  end;
+end;
+{ 结算单确认: 登录后必做(CTP 规定), 不确认柜台拒单。OnRspUserLogin 成功分支调用。
+  只填 BrokerID/InvestorID, 其余字段柜台不校验。返回只表示"请求已发出",
+  确认结果看 OnRspSettlementInfoConfirm([SYS] 结算单确认完成)。 }
+procedure TCtpWinTrader.SendSettlementConfirm;
+var
+  Req: TThostFtdcSettlementInfoConfirmField;
+  Fn: TApiReq2;
+  Ret: Integer;
+begin
+  if (FApi = nil) or (not FLoggedIn) then
+    Exit;
+  if FApiIdx.ReqSettlementInfoConfirm < 0 then
+    Exit;                          // 该版 DLL 无此方法(理论不会发生)
+  FillChar(Req, SizeOf(Req), 0);
+  FBuf(Req.BrokerID,   FBrokerID, SizeOf(Req.BrokerID));
+  FBuf(Req.InvestorID, FUserID,   SizeOf(Req.InvestorID));
+  Fn := TApiReq2(Vt(FApi, FApiIdx.ReqSettlementInfoConfirm));
+  Ret := Fn(FApi, @Req, FReqID);
+  Inc(FReqID);
+  if Ret = 0 then
+    Push('[SYS] 已发送结算单确认请求')
+  else
+    Push('[SYS] 结算单确认请求发送失败, 返回=' + IntToStr(Ret)
+      + '(非0=请求没发出, 下单会同样失败)');
+end;
+procedure TCtpWinTrader.OnRspSettlementInfoConfirm(pRspInfo: PThostFtdcRspInfoField);
+begin
+  if (pRspInfo = nil) or (pRspInfo^.ErrorID = 0) then
+    Push(Format('[SYS] %s, 允许下单',[CTP_JSD]))
+  else
+    Push('[SYS] 结算单确认失败 ErrorID=' + IntToStr(pRspInfo^.ErrorID)
+      + ' Msg=' + CStr(pRspInfo^.ErrorMsg, SizeOf(pRspInfo^.ErrorMsg))
+      + ' —— 确认失败时下单会被柜台拒绝');
+end;
+{ 按品种前缀猜交易所。报单的 ExchangeID 官方文档标"必填"(SimNow 一直要求);
+  查过的合约以账本里柜台返回的真实值为准, 这里只兜底没查过的合约。
+  猜不出返回 '' —— SendOrder 会在日志里注明, 不瞎猜以免错上加错。 }
+function GuessExchange(const AInst: string): string;
+const
+  S_SHFE  = 'CU,AL,ZN,PB,NI,SN,SS,AU,AG,RB,WR,HC,BU,RU,AO,FU,SP,BR,RO';
+  S_INE   = 'SC,NR,LU,BC,EC,EO';
+  S_DCE   = 'C,CS,A,B,M,P,Y,JD,L,V,PP,PG,EG,EB,RR,LH,FB,BB,JM,J,LG';
+  S_CZCE  = 'SR,CF,CY,TA,AP,CJ,UA,PK,SA,PF,OI,RM,RS,WH,PM,RI,JR,LR,PR,MA,FG,SF,SM,UR,PX,SH,OX';
+  S_CFFEX = 'IF,IH,IC,IM,T,TF,TS,TL,MO,HO';
+  S_GFEX  = 'SI,LC,PS';
+var
+  P: string;
+  I: Integer;
+begin
+  Result := '';
+  P := UpperCase(Trim(AInst));
+  I := 1;
+  while (I <= Length(P)) and CharInSet(P[I], ['A'..'Z']) do
+    Inc(I);
+  P := Copy(P, 1, I - 1);
+  if P = '' then
+    Exit;
+  if Pos(',' + P + ',', ',' + S_SHFE + ',') > 0 then Result := 'SHFE'
+  else if Pos(',' + P + ',', ',' + S_INE + ',') > 0 then Result := 'INE'
+  else if Pos(',' + P + ',', ',' + S_DCE + ',') > 0 then Result := 'DCE'
+  else if Pos(',' + P + ',', ',' + S_CZCE + ',') > 0 then Result := 'CZCE'
+  else if Pos(',' + P + ',', ',' + S_CFFEX + ',') > 0 then Result := 'CFFEX'
+  else if Pos(',' + P + ',', ',' + S_GFEX + ',') > 0 then Result := 'GFEX';
+end;
+{ 提交一笔限价单(GFD 当日有效, 任何数量, 立即触发条件)。
+  OrderRef 用登录应答的 MaxOrderRef 递增, 不连续会被部分柜台拒单。
+  下单请求与查询共用 TApiReq2 形态: (Api, pReq, RequestID)。
+  报单回执走 OnRspOrderInsert(受理结果)/OnRtnOrder(订单状态)/OnRtnTrade(成交),
+  它们已经接好并转成 [TRADE]/[ORDER] 事件, 这里不用等。 }
+function TCtpWinTrader.SendOrder(const AInstrumentID: string; ABuy: Boolean; AOpen: Integer ;
+  ALimitPrice: Double; AVolume: Integer): string;
+var
+  Req: TThostFtdcInputOrderField;
+  Fn: TApiReq2;
+  Ret: Integer;
+  S, DirS, Exch: string;
+begin
+  Result := '';
+  if (FApi = nil) or (not FLoggedIn) then
+  begin
+    Result := '交易未登录';
+    Exit;
+  end;
+  if (Trim(AInstrumentID) = '') or (AVolume <= 0)
+    or (ALimitPrice <= 0) or (ALimitPrice > 1.0E15) then
+  begin
+    Result := '合约/数量/价格不合法';
+    Exit;
+  end;
+  { ExchangeID 是官方文档的必填字段(SimNow 一直要求): 优先用账本里柜台查询返回的
+    真实值; 没查过按品种前缀猜; 还发一笔合约查询把 API 内部的合约缓存补齐 ——
+    新版 DLL 会本地校验合约, 缓存里没有的合约报单会被本地直接拦截。 }
+  Exch := FBook.InstrumentExchange(Trim(AInstrumentID));
+  if Exch = '' then
+  begin
+    Exch := GuessExchange(Trim(AInstrumentID));
+    QueueInstQuery(Trim(AInstrumentID));   // 顺路补查, 1-2 秒后账本/缓存都有了
+  end;
+  FillChar(Req, SizeOf(Req), 0);
+  FBuf(Req.BrokerID,    FBrokerID, SizeOf(Req.BrokerID));
+  FBuf(Req.InvestorID,  FUserID,   SizeOf(Req.InvestorID));
+  FBuf(Req.UserID,      FUserID,   SizeOf(Req.UserID));
+  FBuf(Req.InstrumentID, Trim(AInstrumentID), SizeOf(Req.InstrumentID));
+  if Exch <> '' then
+    FBuf(Req.ExchangeID,  Exch,      SizeOf(Req.ExchangeID));
+  Inc(FMaxOrderRef);
+  FBuf(Req.OrderRef, IntToStr(FMaxOrderRef), SizeOf(Req.OrderRef));
+  LastOrderRef := IntToStr(FMaxOrderRef);   // 计划引擎: 刚发的单的引用号
+  Req.OrderPriceType := '2';              // THOST_FTDC_OPT_LimitPrice 限价单
+  if ABuy then
+    Req.Direction := '0'                  // THOST_FTDC_DIR_Buy 买
+  else
+    Req.Direction := '1';                 // THOST_FTDC_DIR_Sell 卖
+  case AOpen of
+    0: Req.CombOffsetFlag[0] := '0' ;         // THOST_FTDC_OFEN_Open 开仓
+    1: Req.CombOffsetFlag[0] := '1';         // THOST_FTDC_OFEN_Close 平仓(上期所平今需 '3')
+    3: Req.CombOffsetFlag[0] := '3';         // THOST_FTDC_OFEN_Close 平仓(上期所平今需 '3')
+  end;                                       //THOST_FTDC_OF_CloseYesterday; //上期所、能源交易所有平今指令，下平仓指令1和平昨指令4相同
+
+  Req.CombHedgeFlag[0] := '1';            // THOST_FTDC_HF_Speculation 投机
+  Req.LimitPrice := ALimitPrice;
+  Req.VolumeTotalOriginal := AVolume;
+  Req.TimeCondition := '3';               // THOST_FTDC_TC_GFD 3 当日有效  THOST_FTDC_TC_IOC '1'  立即完成，否则撤销
+  Req.VolumeCondition := '1';             // THOST_FTDC_VC_AV 任何数量
+  Req.ContingentCondition := '1';         // 触发条件：THOST_FTDC_CC_Immediately 立即
+  Req.MinVolume := 1;
+  Req.ForceCloseReason := '0';            // THOST_FTDC_FCR_NotForceClose  强平原因：非强平
+  Req.IsAutoSuspend := 0;
+  Req.UserForceClose := 0;
+  Fn := TApiReq2(Vt(FApi, FApiIdx.ReqOrderInsert));
+  Ret := Fn(FApi, @Req, FReqID);
+  Inc(FReqID);
+  if Ret <> 0 then
+  begin
+    case Ret of
+      -1: S := '返回 -1(网络连接失败, 前置可能已断开)';
+      -2: S := '返回 -2(未处理请求超过许可数)';
+      -3: S := '返回 -3(每秒发送请求数超限, 稍后再试)';
+      1:  S := '返回 1(客户端本地拦截, 请求未发出): 常见为结算单未确认/'
+            + '前置断开未重连/合约不在本地缓存。已自动补发结算确认与合约查询,'
+            + ' 稍候重试; ExchangeID=' + Exch;
+    else
+      S := '返回 ' + IntToStr(Ret) + '(客户端本地拦截)';
+    end;
+    Result := 'ReqOrderInsert ' + S;
+  end
+  else
+  begin
+    if ABuy then DirS := '买' else DirS := '卖';
+    case AOpen of
+      0: DirS := DirS + '开' ;         // THOST_FTDC_OFEN_Open 开仓
+      1: DirS := DirS + '平';         // THOST_FTDC_OFEN_Close 平仓(上期所平今需 '3')
+      3: DirS := DirS + '平今';         // THOST_FTDC_OFEN_Close 平仓(上期所平今需 '3')
+    end;
+    Push('[ORD] 已提交报单 ' + Trim(AInstrumentID) + ' ' + DirS
+      + ' ' + IntToStr(AVolume) + '手 @' + NFmt(ALimitPrice, 4)
+      + ' OrderRef=' + IntToStr(FMaxOrderRef)
+      + ' ExchangeID=' + Exch + '(受理结果看 [TRADE]/[ORDER] 回报)');
+  end;
+end;
+{ 撤单。两种定位方式同时给上, 柜台用哪个都行:
+    ① FrontID+SessionID+OrderRef —— 本会话内唯一(正常路径)
+    ② ExchangeID+OrderSysID      —— 换会话/重连之后只能靠这个
+  两个都填不会冲突; 都没有就一定撤不掉, 直接返回错误而不是白发一笔。 }
+function TCtpWinTrader.SendCancelOrder(const AInstrumentID, AOrderRef: string;
+  AFrontID, ASessionID: Integer;
+  const AExchangeID, AOrderSysID: string): string;
+var
+  Req: TThostFtdcInputOrderActionField;
+  Fn: TApiReq2;
+  Ret: Integer;
+  Exch: string;
+begin
+  Result := '';
+  if (FApi = nil) or (not FLoggedIn) then
+  begin
+    Result := '交易未登录';
+    Exit;
+  end;
+  if (Trim(AOrderRef) = '') and (Trim(AOrderSysID) = '') then
+  begin
+    Result := '没有报单引用/系统号, 无法撤单';
+    Exit;
+  end;
+  FillChar(Req, SizeOf(Req), 0);
+  FBuf(Req.BrokerID,   FBrokerID, SizeOf(Req.BrokerID));
+  FBuf(Req.InvestorID, FUserID,   SizeOf(Req.InvestorID));
+  FBuf(Req.UserID,     FUserID,   SizeOf(Req.UserID));
+  if Trim(AOrderRef) <> '' then
+    FBuf(Req.OrderRef, Trim(AOrderRef), SizeOf(Req.OrderRef));
+  Req.FrontID := AFrontID;
+  Req.SessionID := ASessionID;
+  if Trim(AOrderSysID) <> '' then
+    FBuf(Req.OrderSysID, Trim(AOrderSysID), SizeOf(Req.OrderSysID));
+  Exch := Trim(AExchangeID);
+  if Exch = '' then
+    Exch := FBook.InstrumentExchange(Trim(AInstrumentID));
+  if Exch <> '' then
+    FBuf(Req.ExchangeID, Exch, SizeOf(Req.ExchangeID));
+  if Trim(AInstrumentID) <> '' then
+    FBuf(Req.InstrumentID, Trim(AInstrumentID), SizeOf(Req.InstrumentID));
+  Req.ActionFlag := '0';                  // THOST_FTDC_AF_Delete 删除(即撤单)
+  Fn := TApiReq2(Vt(FApi, FApiIdx.ReqOrderAction));
+  Ret := Fn(FApi, @Req, FReqID);
+  Inc(FReqID);
+  if Ret <> 0 then
+  begin
+    case Ret of
+      -1: Result := 'ReqOrderAction 返回 -1(网络连接失败)';
+      -2: Result := 'ReqOrderAction 返回 -2(未处理请求超过许可数)';
+      -3: Result := 'ReqOrderAction 返回 -3(每秒请求数超限)';
+    else
+      Result := 'ReqOrderAction 返回 ' + IntToStr(Ret) + '(客户端本地拦截)';
+    end;
+    Exit;
+  end;
+  Push('[订单] 已提交撤单 ' + Trim(AInstrumentID) + ' OrderRef=' + Trim(AOrderRef)
+    + ' 系统号=' + Trim(AOrderSysID) + ' (结果看撤单回报)');
+end;
+
 procedure TCtpWinTrader.QueueInstQuery(const AInstr: string);
 begin
   FLock.Enter;
@@ -1485,6 +1819,11 @@ begin
     if pRspUserLogin <> nil then
     begin
       FTradingDay := CStr(pRspUserLogin^.TradingDay, SizeOf(pRspUserLogin^.TradingDay));
+      { 报单引用起点: 柜台返回当前会话可用的最大 OrderRef, 之后每发一单 +1。
+        不用它会被 CTP 以"OrderRef 不连续"拒绝(部分柜台)。 }
+      FMaxOrderRef := StrToInt64Def(
+        Trim(CStr(pRspUserLogin^.MaxOrderRef, SizeOf(pRspUserLogin^.MaxOrderRef))), 0);
+      FOrderRefN := 0;
       Push('[SYS] 登录成功 交易日=' + FTradingDay
         + ' FrontID=' + IntToStr(pRspUserLogin^.FrontID)
         + ' SessionID=' + IntToStr(pRspUserLogin^.SessionID)
@@ -1499,8 +1838,16 @@ begin
       在 OnRspUserLogin 里直接发 Req 是 CTP 的标准用法(官方 demo 也在这里发
       结算确认), 不会死锁: Req* 只是把请求塞进发送队列, 立即返回。 }
     FBook.EnsureTradingDay(FTradingDay);
-    ReqQryTradingAccount;
-    ReqQryInvestorPosition;
+    { 结算单确认: 登录后必须先做这个才允许下单 —— SimNow 尤其严格, 不确认直接拒单。
+      重复确认无害(柜台返回"已确认过"); 断线重连后同样要发。官方 demo 就在这里发。 }
+    SendSettlementConfirm;
+    // 账本基准查询: 资金 + 持仓。CTP 流控"每秒 1 笔", 两笔连发第二笔必被拒
+    // (返回非0, 柜台不回调, 界面上就是"持仓查询没反应") —— 被拒的登记进
+    // 补发队列, 由界面定时器的 PumpQueries 在 ~1.5 秒后错峰重发。
+    if ReqQryTradingAccount <> 0 then
+      ScheduleQryAccount(1100);
+    if ReqQryInvestorPosition <> 0 then
+      ScheduleQryPosition(1600);
   end
   else
   begin
@@ -1608,6 +1955,8 @@ begin
       + ' 今仓=' + IntToStr(pPosition^.TodayPosition)
       + ' 昨仓=' + IntToStr(pPosition^.YdPosition)
       + ' 总持仓=' + IntToStr(pPosition^.Position)
+      + ' PositionDate=' + AnsiChar(pPosition^.PositionDate)
+      + ' TradingDay=' + CStr(pPosition^.TradingDay, SizeOf(pPosition^.TradingDay))
       + ' 开仓成本=' + F2(pPosition^.PositionCost)
       + ' 占用保证金=' + F2(pPosition^.UseMargin)
       + ' 持仓盈亏=' + F2(pPosition^.PositionProfit));
@@ -1726,6 +2075,34 @@ begin
   else if ErrID <> 0 then
     Push('[订单] 报单错误(无报单内容) ErrorID=' + IntToStr(ErrID) + ' Msg=' + Msg);
 end;
+{ 撤单回报(柜台受理结果)。成功时 ErrorID=0, 随后的 [订单] 回报会把状态改成
+  "撤单"(53); 失败(最常见: 单子已成交/已被撤, ErrorID=25 等)只推一行日志。 }
+procedure TCtpWinTrader.OnRspOrderAction(pInput: PThostFtdcInputOrderActionField;
+  pRspInfo: PThostFtdcRspInfoField);
+var
+  ErrID: Integer;
+  Msg, RefS: string;
+begin
+  if pRspInfo <> nil then
+  begin
+    ErrID := pRspInfo^.ErrorID;
+    Msg := CStr(pRspInfo^.ErrorMsg, SizeOf(pRspInfo^.ErrorMsg));
+  end
+  else
+  begin
+    ErrID := 0;
+    Msg := '';
+  end;
+  if pInput <> nil then
+    RefS := CStr(pInput^.OrderRef, SizeOf(pInput^.OrderRef))
+  else
+    RefS := '';
+  if ErrID <> 0 then
+    Push('[订单] 撤单被拒 OrderRef=' + RefS + ' ErrorID=' + IntToStr(ErrID) + ' Msg=' + Msg)
+  else
+    Push('[订单] 撤单已受理 OrderRef=' + RefS);
+end;
+
 procedure TCtpWinTrader.OnMdFrontConnected;
 var
   T: UInt64;
@@ -1807,8 +2184,8 @@ begin
       · 绝对不能碰界面(那是另一个线程), 要显示就存字段由 tmr1 读, 或调
         uCtpBook 的 LatestTick / FCtpWin.PostEvent(线程安全);
       · 策略必须快: 它跑在行情线程上, 慢 1ms 就是所有合约的行情一起延迟 1ms。 }
-  if not Assigned(FOnRecDepthMarketData) then
-    Exit;
+  if not Assigned(FOnRecDepthMarketData) then Exit;
+
 
   T0 := TThread.GetTickCount64;
   try
@@ -1925,7 +2302,8 @@ begin
     + '|' + FPx(pData^.UpperLimitPrice)
     + '|' + FPx(pData^.LowerLimitPrice)
     + '|' + CStr(pData^.UpdateTime, SizeOf(pData^.UpdateTime))
-    + '|' + IntToStr(pData^.UpdateMillisec);
+    + '|' + IntToStr(pData^.UpdateMillisec)
+    + '|' + CStr(pData^.InstrumentID, SizeOf(pData^.InstrumentID));
   Push(S);
 end;
 function TCtpWinTrader.SendMdLogin: Integer;

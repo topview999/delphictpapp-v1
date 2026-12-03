@@ -68,6 +68,26 @@ procedure Toast(const msg: string; duration: Integer; gravity: Integer;
 
 implementation
 
+{$IFNDEF ANDROID}
+uses
+  u_ToastWin;
+{$ENDIF}
+
+{ 安卓的 duration 是 0(短)/1(长) 两个常量; 桌面端换算成毫秒,
+  直接传毫秒(>=400)也认。 }
+function ToastDurMs(ADuration: Integer): Integer;
+begin
+  case ADuration of
+    0: Result := 1800;
+    1: Result := 3200;
+  else
+    if ADuration >= 400 then
+      Result := ADuration
+    else
+      Result := 1800;
+  end;
+end;
+
 procedure Toast(const msg: string; duration: Integer = TToastLength.ShortToast);
 begin
 {$IFDEF ANDROID}
@@ -77,7 +97,10 @@ begin
       TJToast.JavaClass.makeText(TAndroidHelper.Activity,
         StrToJCharSequence(msg), duration).show;
     end);
-{$ENDIF }
+{$ELSE}
+  // Windows/macOS/Linux(FMX): 用自绘浮层, 效果跟安卓 Toast 一样
+  TFMXToast.Show(msg, ToastDurMs(duration));
+{$ENDIF}
 end;
 
 
@@ -97,8 +120,16 @@ begin
       vToast.setGravity(gravity, xOffset, yOffset);
       vToast.show;
     end);
+{$ELSE}
+  // 17 = CENTER, 48 = TOP, 80 = BOTTOM(与 TGravity 常量对应)
+  case gravity of
+    17: TFMXToast.Show(msg, ToastDurMs(duration), TToastPos.tpCenter);
+    48: TFMXToast.Show(msg, ToastDurMs(duration), TToastPos.tpTop, 40);
+  else
+    TFMXToast.Show(msg, ToastDurMs(duration), TToastPos.tpBottom,
+      Abs(yOffset) + 110);
+  end;
 {$ENDIF}
 end;
 
 end.
-

@@ -49,8 +49,9 @@ type
     procedure mdSubscribe(instruments: JString); cdecl;
     procedure mdUnsubscribe(instruments: JString); cdecl;
     { 交易 }
-    procedure insertOrder(instrument: JString; direction: JString; offset: JString;
-      price: Double; volume: Integer); cdecl;
+    { 下单: 返回本笔报单的 OrderRef(本地校验失败/未登录/异常返回 ''), 用于显示订单号和撤单 }
+    function insertOrder(instrument: JString; direction: JString; offset: JString;
+      price: Double; volume: Integer): JString; cdecl;
     procedure cancelOrder(instrument: JString; orderRef: JString;
       frontId: Integer; sessionId: Integer); cdecl;
     { 查询 }

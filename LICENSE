@@ -1,102 +1,21 @@
-非商业使用许可协议 v1.0
-(Non-Commercial License v1.0)
+MIT License
 
 Copyright (c) 2026 topview999
-项目地址: https://github.com/topview999/delphictpapp-v1
 
-版权所有，保留一切权利。除本协议明确授予的权利外，未授予任何其他权利。
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-────────────────────────────────────────────────────────────────────────
-一、定义
-────────────────────────────────────────────────────────────────────────
-1. "本软件" 指本仓库内的全部源代码、文档、配置模板、脚本及其编译产物，
-   包括但不限于 Delphi/Pascal 源码、Java 桥接层源码、资源文件与文档。
-2. "商业用途" 指任何以获取经济利益为目的、或发生于商业经营活动中的使用，
-   包括直接获利与间接获利。
-3. "您" 指行使本协议所授予权利的自然人或法人。
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-────────────────────────────────────────────────────────────────────────
-二、授权范围（允许的使用）
-────────────────────────────────────────────────────────────────────────
-在遵守本协议全部条款的前提下，授予您一项免费的、非独占的、不可转让的许可：
-
-1. 个人学习、技术研究、兴趣开发；
-2. 教学、学术研究与课程演示（不得收取费用）；
-3. 非营利组织的非营利性内部使用；
-4. 个人或非营利场景下的复制、修改、合并、编译；
-5. 在满足第四条（分发条件）的前提下，分发本软件或其修改版本。
-
-────────────────────────────────────────────────────────────────────────
-三、限制（明确禁止）
-────────────────────────────────────────────────────────────────────────
-无论是否直接收费，均不得将本软件用于任何商业用途或以盈利为目的，包括但不限于：
-
-1. 销售、出租、许可、订阅收费本软件或其修改版本、衍生作品；
-2. 将本软件（含其代码片段、编译产物）作为商品、付费服务、付费课程的
-   组成部分或赠品进行分发；
-3. 在商业经营活动中使用，包括企业内部生产经营、代客交易、资管产品、
-   对外提供交易终端或技术服务；
-4. 以本软件为基础提供收费的技术支持、咨询、定制开发、托管运维服务；
-5. 以任何方式移除、隐藏或篡改本软件的版权声明与本协议文本；
-6. 将本软件再次以其他许可（含任何"开源"许可）重新授权。
-
-如需商业使用，必须事先取得著作权人的书面授权。
-
-────────────────────────────────────────────────────────────────────────
-四、分发条件
-────────────────────────────────────────────────────────────────────────
-分发本软件或其修改版本时，您必须：
-
-1. 保留完整的版权声明、本协议全文，且不得修改协议条款；
-2. 在显著位置注明您所做的修改；
-3. 使接收方同样受本协议约束（不得附加与之冲突的条款）；
-4. 不以任何方式暗示本软件作者为您的产品或服务提供背书、担保或承担连带责任。
-
-────────────────────────────────────────────────────────────────────────
-五、第三方组件
-────────────────────────────────────────────────────────────────────────
-本仓库 libs/ 目录下的上期技术 CTP SDK 头文件与库文件，版权归上期技术（SimNow）
-所有，随仓库提供仅为便于编译，不构成本协议对其的再授权。您对上述组件的使用
-须自行遵守其原始许可条款。本协议仅适用于本项目作者原创的代码与文档。
-
-────────────────────────────────────────────────────────────────────────
-六、免责声明与风险提示
-────────────────────────────────────────────────────────────────────────
-1. 本软件按"现状"提供，不附带任何明示或默示的担保，包括但不限于适销性、
-   特定用途适用性与不侵权担保。
-2. 本软件连接的是真实交易柜台，下单即产生真实资金委托。期货与衍生品交易
-   风险极高，可能导致本金全部损失。
-3. 在无充分理解与验证前，请勿用于真实账户；建议先在 SimNow 等仿真环境测试，
-   并以最小手数试单。
-4. 因使用或无法使用本软件造成的任何直接或间接损失（含交易亏损、数据丢失、
-   业务中断、第三方索赔），作者不承担任何责任。
-5. 您应自行确保使用行为符合所在地区法律法规及所属期货公司的规定。
-
-────────────────────────────────────────────────────────────────────────
-七、终止
-────────────────────────────────────────────────────────────────────────
-您一旦违反本协议任一条款，本协议授予的全部权利立即自动终止，无需另行通知。
-终止后，您必须立即停止使用并销毁本软件的全部副本及其衍生作品。
-
-────────────────────────────────────────────────────────────────────────
-八、其他
-────────────────────────────────────────────────────────────────────────
-1. 本协议的订立、效力、解释与争议解决适用中华人民共和国法律。
-2. 本协议任一条款被认定无效或不可执行，不影响其余条款的效力。
-3. 作者保留随时更新本协议的权利；已按旧版本合法获得的授权继续有效，
-   但新版本发布后取得本软件的，适用新版本。
-
-────────────────────────────────────────────────────────────────────────
-
-English Summary (for reference only; the Chinese text prevails)
-
-This software is source-available but is NOT open source. You may use, copy,
-modify and distribute it for personal study, research, teaching and other
-NON-COMMERCIAL purposes only, provided that this license and the copyright
-notice are retained and any derivative work is distributed under the same
-terms. Any commercial use, or any use for profit (including selling,
-sublicensing, paid services, internal business operations, or providing
-trading terminals/services to third parties), is strictly prohibited without
-prior written permission from the copyright holder. The software is provided
-"AS IS", without warranty of any kind. Trading futures involves substantial
-risk of loss; the author is not liable for any damages or trading losses.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
