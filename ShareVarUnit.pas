@@ -55,7 +55,8 @@ const
 
   CellDbClickMaxTick = 750 ;//双击最大时间间隔毫秒数
   ScreenWidthW = 720 ;//宽屏宽度
-
+  MaxLengthWordWrap = 10 ;//超长合约名称处理
+  MaxLengthParts = 17 ;//合约行情字段最大数量
   type TQQSetIni = record
     sname:string;
     isbuy,isopen:Integer ;

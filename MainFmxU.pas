@@ -1174,7 +1174,7 @@ begin
       try
         var vtmpins:string;
         vtmpins := trim((lv11.Items[I].Objects.FindDrawable('Text19') as TListItemText).Text);
-        if pos('.',vtmpins)>=1 then
+        if length(trim(vtmpins))>=3 then
            tmpstr := tmpstr + vtmpins + ','
         else
            tmpstr := tmpstr + trim((lv11.Items[I].Objects.FindDrawable('Text1') as TListItemText).Text) + ',';
@@ -2181,7 +2181,7 @@ var
       T.Text := AText;
     if (AColor <> TAlphaColors.Null) and (T.TextColor <> AColor) then
       T.TextColor := AColor;
-    if Length(AText)>12 then
+    if Length(AText)>MaxLengthWordWrap then
       begin
         t.WordWrap := true ;
         t.Font.Size := 11 ;
@@ -2223,7 +2223,7 @@ begin
     ColMain := TAlphaColors.Black;
     ColChg := TAlphaColors.Dimgray;
   end;
-  if Length(Parts) > 17 then
+  if Length(Parts) > MaxLengthParts then
     begin
       SetText(1, 'Text1', Parts[17], TAlphaColors.Null);
        // 合约名颜色用外观默认(steelblue)
@@ -2253,7 +2253,7 @@ begin
   SetText(16, 'Text15', '涨停 ' + NV(Parts[13]), TAlphaColors.Dimgray);
   SetText(17, 'Text16', '跌停 ' + NV(Parts[14]), TAlphaColors.Dimgray);
   SetText(18, 'Text18', '开盘 ' + NV(Parts[4]), TAlphaColors.Dimgray);
-  if Length(Parts) > 17 then SetText(19, 'Text19',  Parts[1], TAlphaColors.Null)
+  if Length(Parts) > MaxLengthParts then SetText(19, 'Text19',  Parts[1], TAlphaColors.Null)
   else SetText(19, 'Text19',  '', TAlphaColors.Null);
 end;
 { 批量刷新行情表: 每个合约只处理合并缓冲里的最新一条, 一次 BeginUpdate 刷完。
