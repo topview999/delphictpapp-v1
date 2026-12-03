@@ -17,7 +17,6 @@ uses
   CtpWinTrader in 'CtpWinTrader.pas',
   uCrashGuard in 'uCrashGuard.pas',
   uCtpBook in 'uCtpBook.pas',
-  uStockMd in 'uStockMd.pas',
   uNumFmt in 'uNumFmt.pas',
   u_ToastWin in 'u_ToastWin.pas',
   ShareVarUnit in 'ShareVarUnit.pas';

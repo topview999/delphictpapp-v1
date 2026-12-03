@@ -12,7 +12,7 @@ uses
   FMX.ListView.Types, FMX.ListView.Appearances, FMX.ListView.Adapters.Base, CtpWinApi,
   FMX.ListView, FMX.Objects, uNumFmt, FMX.Grid, FMX.Grid.Style,
   FireDAC.Stan.Intf, FireDAC.Stan.Option,
-  {$IFDEF MSWINDOWS} CtpWinTrader, Winapi.PsAPI, uCrashGuard, uCtpBook, uStockMd,
+  {$IFDEF MSWINDOWS} CtpWinTrader, Winapi.PsAPI, uCrashGuard, uCtpBook,
     winapi.Messages,winapi.Windows, {$ENDIF}
   // TGetMDMsgThread 已停用(每笔行情开一个线程的老实现), 单元文件保留备查, 不再引入
   System.Diagnostics, System.Rtti,   // System.Rtti: Delphi 12 的 OnDrawColumnCell 带 TValue 参数
@@ -547,7 +547,6 @@ type
     {$IFDEF MSWINDOWS}
     FCtpWin: TCtpWinTrader;   // Windows 版交易/行情封装(与安卓 JCtpBridge 平行)
     FOrdSnap: TList<TMyPositionOrder>;  // 订单快照缓冲(每 tick 复用, 不再反复 new/free)
-    FStockMd: TCtpStockMd;    // 股票/指数行情(华泰奇点 xmdapi.dll, 仅 Win64, 事件走同一 HandleEvent)
     FPIN: string;             // 数字证书 PIN(国密登录需要)
     procedure WinLogin;       // Windows 登录流程(先要 PIN, 再 StartTrading)
     {$ENDIF}
@@ -634,9 +633,7 @@ type
     procedure OrdClearGroup(ELast, EAsk, EBid: TEdit; LLv,LAv, LBv: TLabel);
     procedure OrdClearGroupNoLable(ELast, EAsk, EBid: TEdit);
     procedure ChangeWidth;
-    {$IFDEF MSWINDOWS}
-    procedure GetOnRecSDepthMarketData(pData: PTORATstpMarketDataField);  //PTORATstpMarketDataField
-    {$ENDIF}
+
   end;
 var
   MainFmx: TMainFmx;
@@ -1187,9 +1184,6 @@ begin
     end;
     edtMdInstr.Text := tmpstr ;
     SaveAppParam(edtMdInstr,cbbIniFLst);
-    {$IFDEF MSWINDOWS}
-    FreeAndNil(FStockMd);    // 断开华泰奇点行情前置(Release 内部线程后再关窗)
-    {$ENDIF}
   except
   end;
   CanClose := true ;
@@ -1256,8 +1250,6 @@ begin
   // Windows: 加载 CTP DLL(交易国密版 + 行情SE版), 加载失败只报日志不阻塞
   FCtpWin := TCtpWinTrader.Create(GetOnRecDepthMarketData);
   // 若股票行情先于期货登录启动(此时 FCtpWin 还是 nil 没接上钩子), 这里补接
-  if FStockMd <> nil then
-    GStockTickSink := FCtpWin.Book.UpdateTick;
   // 本地账本参数(手续费/兜底保证金率): 来自 ctpdbg.ini, 没有就用默认值
   FCtpWin.Book.SetRates(GBookCommPerLot, GBookCommRate, GBookMarginRate);
   AddLog('[CFG] 账本 手续费=' + NFmt(GBookCommPerLot, 2) + '元/手 + '
@@ -1367,12 +1359,6 @@ begin
     end;
   //==================================================
 end;
-{$IFDEF MSWINDOWS}
-procedure TMainFmx.GetOnRecSDepthMarketData(pData: PTORATstpMarketDataField); //股票行情回调
-begin
-  //
-end;
-{$ENDIF}
 
 procedure TMainFmx.GetOnRecDepthMarketData(pData: PThostFtdcDepthMarketDataField);  //期货行情回调
 begin
@@ -1938,14 +1924,6 @@ begin
     Exit;
   end;
   {$IFDEF MSWINDOWS}
-  if FStockMd <> nil then
-    begin
-      FStockMd.Subscribe(S);
-      FStockMd.SubscribeSP(S);
-    end
-  else
-    AddLog('[STK] 股票行情未就绪', True);
-  Sleep(300);
   if FCtpWin <> nil then
     FCtpWin.Subscribe(S)
   else
@@ -1979,10 +1957,6 @@ begin
     FCtpWin.UnSubscribe(S)
   else
     AddLog('[MD] 行情未就绪', True);
-  if FStockMd <> nil then
-    FStockMd.UnSubscribe(S)
-  else
-    AddLog('[STK] 股票行情未就绪', True);
   {$ELSE}
   try
     Ctp.mdUnsubscribe(StringToJString(S));
@@ -5094,8 +5068,6 @@ begin
   end;
   try
     {$IFDEF MSWINDOWS}
-    if FStockMd <> nil then
-      FStockMd.Subscribe(S);           // 计划里一般只有期货, 顺带股票行情
     if FCtpWin <> nil then
       FCtpWin.Subscribe(S);
     {$ELSE}
@@ -5144,8 +5116,6 @@ begin
     FPlanSubTry.Add(S + '=' + UIntToStr(Tick));
   try
     {$IFDEF MSWINDOWS}
-    if FStockMd <> nil then
-      FStockMd.Subscribe(S);           // 标的里可能是股指/股票
     if FCtpWin <> nil then
       FCtpWin.Subscribe(S);
     {$ELSE}
@@ -5233,14 +5203,6 @@ begin
     begin
       if Stk.Count = 0 then
         Exit;
-      {$IFDEF MSWINDOWS}
-      if (FStockMd <> nil) and FStockMd.IsLoggedIn then
-      begin
-        FStockMd.Subscribe(Stk.DelimitedText);
-        AddLog('[MD] 已补订保存的行情列表-股票(' + IntToStr(Stk.Count) + '个): '
-          + Stk.DelimitedText);
-      end;
-      {$ENDIF}
     end
     else
     begin
@@ -6282,23 +6244,6 @@ begin
       on E: Exception do
         AddLog('[TICK] 轮询异常 ' + E.ClassName + ': ' + E.Message
           + ' 步骤=' + IntToStr(FStep) + ' @0x' + IntToHex(NativeUInt(ExceptAddr), 8), True);
-    end;
-  end;
-  // 股票行情(华泰奇点): 事件队列同样走 HandleEvent(MDQ| 同格式, 合约名带 .SH/.SZ)
-  if FStockMd <> nil then
-  begin
-    try
-      Ev := FStockMd.PollEvents;
-      try
-        for I := 0 to Ev.Count - 1 do
-          HandleEvent(Ev[I]);
-        Inc(FPerfEvents, Ev.Count);
-      finally
-        Ev.Free;
-      end;
-    except
-      on E: Exception do
-        AddLog('[TICK] 股票行情轮询异常 ' + E.ClassName + ': ' + E.Message, True);
     end;
   end;
   {$ELSE}

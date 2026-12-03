@@ -300,7 +300,6 @@
         <DCCReference Include="CtpWinTrader.pas"/>
         <DCCReference Include="uCrashGuard.pas"/>
         <DCCReference Include="uCtpBook.pas"/>
-        <DCCReference Include="uStockMd.pas"/>
         <DCCReference Include="uNumFmt.pas"/>
         <DCCReference Include="u_ToastWin.pas"/>
         <DCCReference Include="ShareVarUnit.pas"/>
