@@ -801,7 +801,7 @@ begin
       //Dirs.Add(ExtractFilePath(ParamStr(0)) + 'libs\tradeapi64_sm_windows');
       //Dirs.Add(ExtractFilePath(ParamStr(0)) + 'libs\mduserapi64_se_windows');
       Dirs.Add(ExtractFilePath(ParamStr(0)) + 'dll');
-      Push(Format('[WIN] DLL 加载 默认候选%d个',[Dirs.Count]));
+      Push(Format('[WIN] DLL 加载 [%s]默认候选%d个',[ExtractFilePath(ParamStr(0)) + 'dll',Dirs.Count]));
     end;
     var vdllname:string;
     if hTradeLib = 0 then

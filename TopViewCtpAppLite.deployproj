@@ -352,6 +352,15 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
+        <DeployFile Include="GkzySorDef.inc" Condition="'$(Config)'=='Release'">
+            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
+            <RemoteName>GkzySorDef.inc</RemoteName>
+            <DeployClass>ProjectFile</DeployClass>
+            <Operation>0</Operation>
+            <LocalCommand/>
+            <RemoteCommand/>
+            <Overwrite>True</Overwrite>
+        </DeployFile>
         <DeployFile Include="Win64\Release\TopViewCtpAppLite.exe" Condition="'$(Config)'=='Release'">
             <RemoteDir>TopViewCtpAppLite\</RemoteDir>
             <RemoteName>TopViewCtpAppLite.exe</RemoteName>
@@ -361,15 +370,6 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
             <Required>True</Required>
-        </DeployFile>
-        <DeployFile Include="GkzySorDef.inc" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TopViewCtpAppLite\</RemoteDir>
-            <RemoteName>GkzySorDef.inc</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
         </DeployFile>
     </ItemGroup>
     <ItemGroup Condition="'$(Platform)'=='Linux64'"/>
