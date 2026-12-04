@@ -9,7 +9,6 @@ __recovery/
 *.dcu
 *.dcpil
 *.exe
-*.dll
 *.apk
 *.aab
 *.dex
