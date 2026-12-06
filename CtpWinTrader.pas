@@ -782,7 +782,7 @@ var
       end;
     end;
     FullPath := DllName;
-    Result := LibLoad(DllName); // 兜底: 默认搜索路径
+    Result := LibLoad(DllName);
   end;
 begin
   Result := '';
@@ -794,7 +794,6 @@ begin
       Dirs.StrictDelimiter := True;
       Dirs.DelimitedText := ADirList;
     end;
-    // 默认候选: exe 目录 + exe\libs 两个官方子目录 + exe\dll
     if Dirs.Count = 0 then
     begin
       //Dirs.Add(ExtractFilePath(ParamStr(0)));

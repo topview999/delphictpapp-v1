@@ -1595,7 +1595,7 @@ begin
   try
     try
       Q.Connection := con1;
-      // 已存在同名 -> 覆盖; 否则新增。char(30) 字段可能带尾部空格, 用 upper(trim()) 比较
+
       CfgId := -1;
       Q.SQL.Text := 'select id from CTPConFig where upper(trim(CFGNAME)) = :n order by id';
       Q.ParamByName('n').AsString := UpperCase(Name1);

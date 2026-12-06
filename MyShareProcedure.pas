@@ -29,7 +29,7 @@ begin
   try
     vardoub := StrToint(trim(vSender.Text));
   except
-    vardoub := vdefault ;  //MyQQSetIni.BaseJgint
+    vardoub := vdefault ;
     vSender.Text := Format('%d',[vdefault]);
   end;
 end;
@@ -38,7 +38,7 @@ begin
   try
     vardoub := StrToFloat(trim(vSender.Text));
   except
-    vardoub := vdefault ;  //MyQQSetIni.BaseJgint
+    vardoub := vdefault ;
     vSender.Text := Format('%.4f',[vdefault]);
   end;
 end;
@@ -100,7 +100,7 @@ begin
   LCallback := FCallback;
   FCallback := nil;
   RectMask.Visible := False;
-  EditInput.SetFocus; // œ»“∆◊ﬂΩπµ„£¨±‹√‚»Ìº¸≈Ã≤–¡Ù
+  EditInput.SetFocus;
   if Assigned(LCallback) then
     begin
       LCallback(AResult, LValue);
